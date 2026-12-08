@@ -66,25 +66,33 @@ export async function getPostBySlug(country, slug) {
   );
 }
 
-export async function getSwiftCodes({ country, limit = 2000 } = {}) {
+export async function getSwiftCodes({ country, limit = 5000 } = {}) {
   "use cache";
   cacheLife("minutes");
 
   if (isSupabaseConfigured && supabase) {
     try {
-      let query = supabase
-        .from("swift_codes")
-        .select("*")
-        .order("bank_name", { ascending: true })
-        .limit(limit);
+      const pageSize = 1000;
+      const all = [];
+      for (let from = 0; from < limit; from += pageSize) {
+        const to = Math.min(from + pageSize - 1, limit - 1);
+        let query = supabase
+          .from("swift_codes")
+          .select("*")
+          .order("bank_name", { ascending: true })
+          .range(from, to);
 
-      if (country) {
-        query = query.eq("country", country);
+        if (country) {
+          query = query.eq("country", country);
+        }
+
+        const { data, error } = await query;
+        if (error || !data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
       }
-
-      const { data, error } = await query;
-      if (!error && data && data.length > 0) {
-        return data;
+      if (all.length > 0) {
+        return all;
       }
     } catch {
       // Fallback to seed SWIFT directory
