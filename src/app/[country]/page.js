@@ -1,3 +1,4 @@
+import { buildMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getPosts } from "@/lib/data";
@@ -17,11 +18,12 @@ export async function generateMetadata({ params }) {
   const { country } = await params;
   const info = COUNTRIES[country];
   if (!info || !VALID_COUNTRIES.includes(country)) return {};
-  return {
+  return buildMetadata({
     title: `${info.name} Banking, Breach & Settlement Advisories`,
     description: `Latest verified financial notices, consumer settlements, data breach alerts, and bank wire codes for ${info.name}.`,
-    alternates: { canonical: `/${country}` },
-  };
+    path: `/${country}`,
+    cover: { slug: country, bank_or_entity: `${info.name} Edition` },
+  });
 }
 
 export default async function CountryEditionPage({ params }) {

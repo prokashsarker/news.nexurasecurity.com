@@ -68,6 +68,12 @@ export default function RootLayout({ children }) {
     "@type": "WebSite",
     name: "Nexura Dispatch",
     url: siteUrl,
+    publisher: {
+      "@type": "Organization",
+      name: "Nexura Dispatch",
+      url: siteUrl,
+      logo: `${siteUrl}/logo.png`,
+    },
   };
 
   return (

@@ -1,3 +1,4 @@
+import { buildMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { getPosts } from "@/lib/data";
 import { CATEGORIES, SEED_SWIFT_CODES } from "@/lib/seed-data";
@@ -7,9 +8,12 @@ import SwiftQuickLookup from "@/components/SwiftQuickLookup";
 import LoanCalculator from "@/components/LoanCalculator";
 import AdSlot from "@/components/AdSlot";
 
-export const metadata = {
-  alternates: { canonical: "/" },
-};
+export const metadata = buildMetadata({
+  title: "Nexura Dispatch: Banking, Data Breach & Settlement News",
+  description:
+    "Reporting on banking updates, data breaches, consumer settlements, insurance and cyber risk in the US, UK, Canada and Australia.",
+  path: "/",
+});
 
 export default async function HomePage() {
   const posts = await getPosts({ limit: 15 });

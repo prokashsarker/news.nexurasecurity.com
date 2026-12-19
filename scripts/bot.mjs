@@ -278,8 +278,8 @@ Strict Editorial & Anti-AI Rules:
 4. OUTPUT FIELDS:
    - "category": The best fit of: ${Object.keys(CATEGORY_IMAGES).join(", ")}.
    - "bank_or_entity": Specific bank, company, or agency name (e.g., "Bank of America", "CISA", "HSBC UK").
-   - "title": Tight, factual headline (max 90 chars, no clickbait).
-   - "summary": 1-2 direct sentences summarizing the news (max 185 chars).
+   - "title": Tight, factual headline (max 65 chars, main subject first, no clickbait).
+   - "summary": 1-2 direct sentences summarizing the news (max 155 chars).
    - "key_takeaways": 3 short, actionable bullet strings.
    - "content_html": Up to 520 words, and shorter when the source is short (never pad), formatted cleanly with ONLY <p>, <h2>, <ul>, <li>, and <strong> tags.
    - "source_name": Name of the original reporting outlet or agency.

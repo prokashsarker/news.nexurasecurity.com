@@ -1,9 +1,11 @@
-export const metadata = {
-  alternates: { canonical: "/about" },
+import { buildMetadata } from "@/lib/seo";
+
+export const metadata = buildMetadata({
+  path: "/about",
   title: "About & Editorial Standards",
   description:
     "Learn how Nexura Dispatch verifies banking notices, data breach advisories, and consumer class-action settlement filings.",
-};
+});
 
 export default function AboutPage() {
   return (

@@ -1,3 +1,4 @@
+import { buildMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { getSwiftCodes, getSwiftCountries } from "@/lib/data";
 import { toSwiftListItem } from "@/lib/swift";
@@ -6,12 +7,13 @@ import SwiftDirectoryTable from "@/components/SwiftDirectoryTable";
 import AdSlot from "@/components/AdSlot";
 import SwiftDataNotice from "@/components/SwiftDataNotice";
 
-export const metadata = {
-  alternates: { canonical: "/swift" },
+export const metadata = buildMetadata({
+  path: "/swift",
+  cover: { slug: "swift-directory", bank_or_entity: "SWIFT / BIC Directory" },
   title: "SWIFT / BIC Code Directory: Verified Bank Codes & Addresses",
   description:
     "SWIFT/BIC codes checked against official records, with head office addresses for banks in the US, UK, Canada, Australia, Europe, and Asia.",
-};
+});
 
 export default async function SwiftDirectoryPage() {
   const [allCodes, countries] = await Promise.all([

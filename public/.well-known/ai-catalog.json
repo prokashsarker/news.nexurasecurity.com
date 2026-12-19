@@ -1,14 +1,14 @@
 {
   "specVersion": "0.91",
   "publisher": "news.nexurasecurity.com",
-  "updatedAt": "2026-11-26T00:00:00Z",
+  "updatedAt": "2026-12-19T00:00:00Z",
   "entries": [
     {
       "identifier": "urn:air:news.nexurasecurity.com:directory:swift-codes",
       "displayName": "Nexura International SWIFT / BIC Directory",
       "type": "text/html",
       "url": "https://news.nexurasecurity.com/swift",
-      "description": "Searchable directory of verified SWIFT/BIC wire transfer codes and routing instructions across US, UK, Canada, and Australia.",
+      "description": "Searchable directory of SWIFT/BIC codes checked against GLEIF records, with head office addresses for banks in more than 20 countries.",
       "representativeQueries": [
         "find SWIFT code for Chase Bank US",
         "look up HSBC UK BIC wire transfer code"

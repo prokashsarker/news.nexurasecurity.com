@@ -78,7 +78,8 @@ Tables in `public` schema:
 - **Dynamic `1200x675` Covers (`/api/og`):** `src/app/api/og/route.js` generates a unique, cached (`immutable`) `1200x675` PNG cover per article using its headline, entity, country, and category theme (`getPostOgImageUrl` in `src/lib/seed-data.js`).
 - **Google Discover & Webmasters:** `max-image-preview: "large"` + Bing `msvalidate.01` verification in `src/app/layout.js`, `openGraph.images` + `twitter.images` + `NewsArticle` JSON-LD (`image`, `datePublished`, `author`, `publisher.logo`) in `src/app/[country]/[slug]/page.js`.
 - **Favicons:** `48x48` (`public/icon-48.png`) and `192x192` (`public/icon-192.png`, `src/app/icon.png`) square PNGs + `WebSite` JSON-LD in `src/app/layout.js`.
-- **Sitemaps & Discovery:** `/sitemap.xml` (`src/app/sitemap.js`), `/robots.txt` (`src/app/robots.txt`), `public/.well-known/ai-catalog.json`, `public/ai-catalog.json`.
+- **Page metadata:** build it with `buildMetadata` (`src/lib/seo.js`) so every page gets a canonical and a share image. `htmlLimitedBots` in `next.config.mjs` lists the crawlers that must receive it in the first HTML.
+- **Sitemaps & Discovery:** `/sitemap.xml` (`src/app/sitemap.js`), `/news-sitemap.xml` (last 48 hours), `/feed.xml`, `/robots.txt` (`src/app/robots.txt`), `public/.well-known/ai-catalog.json`, `public/ai-catalog.json`.
 - **AdSense Readiness:** `/about`, `/contact`, `/privacy-policy`, `/disclaimer`, `public/ads.txt`, and `src/components/AdSlot.js`.
 - **UI & Accessibility:** Desktop editorial masthead + mobile slide-out drawer (`src/components/MobileNavDrawer.js`), labeled inputs (`LoanCalculator.js`, `SwiftQuickLookup.js`), and WCAG-compliant text contrast.
 

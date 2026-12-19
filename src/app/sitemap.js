@@ -27,7 +27,6 @@ export default async function sitemap() {
     ...swiftCountries.map((c) => `/swift/country/${c.code}`),
   ].map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: new Date(),
     changeFrequency: route === "" ? "hourly" : "daily",
     priority: route === "" ? 1.0 : 0.7,
   }));

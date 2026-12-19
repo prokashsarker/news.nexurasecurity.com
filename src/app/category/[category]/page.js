@@ -1,3 +1,4 @@
+import { buildMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { getPosts } from "@/lib/data";
 import { CATEGORIES } from "@/lib/seed-data";
@@ -12,11 +13,12 @@ export async function generateMetadata({ params }) {
   const { category } = await params;
   const cat = CATEGORIES[category];
   if (!cat) return {};
-  return {
+  return buildMetadata({
     title: `${cat.label} — News & Advisories`,
     description: cat.description,
-    alternates: { canonical: `/category/${category}` },
-  };
+    path: `/category/${category}`,
+    cover: { slug: category, category, bank_or_entity: cat.label },
+  });
 }
 
 export default async function CategoryPage({ params }) {

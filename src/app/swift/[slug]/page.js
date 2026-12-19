@@ -8,6 +8,7 @@ import {
 } from "@/lib/seed-data";
 import { isPassiveBic } from "@/lib/swift";
 import CopyButton from "@/components/CopyButton";
+import { buildMetadata } from "@/lib/seo";
 import AdSlot from "@/components/AdSlot";
 import SwiftDataNotice from "@/components/SwiftDataNotice";
 
@@ -22,15 +23,16 @@ export async function generateMetadata({ params }) {
   if (!data) return {};
   const passive = isPassiveBic(data.swift_code);
   const city = formatCityName(data.city);
-  return {
+  return buildMetadata({
     title: passive
       ? `${data.bank_name} BIC Code (${data.swift_code})`
       : `${data.bank_name} SWIFT Code (${data.swift_code}) & Wire Guide`,
     description: passive
       ? `${data.swift_code} is the BIC for ${data.bank_name} in ${city}. Its format marks a passive code, which cannot receive SWIFT wires directly. See what to use instead.`
       : `SWIFT/BIC code ${data.swift_code} for ${data.bank_name} in ${city}. Checked against official records, with head office address and wire checklist.`,
-    alternates: { canonical: `/swift/${data.slug}` },
-  };
+    path: `/swift/${data.slug}`,
+    cover: { slug: data.slug, bank_or_entity: data.bank_name },
+  });
 }
 
 function buildDynamicGuideHtml(data, countryName) {

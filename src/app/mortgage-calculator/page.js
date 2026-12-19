@@ -1,13 +1,15 @@
+import { buildMetadata } from "@/lib/seo";
 import Link from "next/link";
 import LoanCalculator from "@/components/LoanCalculator";
 import AdSlot from "@/components/AdSlot";
 
-export const metadata = {
+export const metadata = buildMetadata({
   title: "Mortgage Calculator: Monthly Payment & Total Interest",
   description:
     "Work out the monthly payment and total interest on a mortgage or loan in USD, GBP, CAD or AUD, and see how a rate change affects the cost.",
-  alternates: { canonical: "/mortgage-calculator" },
-};
+  path: "/mortgage-calculator",
+  cover: { slug: "mortgage-calculator", bank_or_entity: "Mortgage Calculator" },
+});
 
 const FAQS = [
   {

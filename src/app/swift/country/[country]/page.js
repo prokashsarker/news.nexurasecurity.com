@@ -1,3 +1,4 @@
+import { buildMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,11 +22,12 @@ export async function generateMetadata({ params }) {
   const { country } = await params;
   const code = resolveCountryCode(country);
   const name = getCountryDisplayName(code);
-  return {
+  return buildMetadata({
     title: `${name} Bank SWIFT / BIC Codes Directory`,
     description: `SWIFT/BIC codes for banks in ${name}, checked against official records, with head office addresses.`,
-    alternates: { canonical: `/swift/country/${code}` },
-  };
+    path: `/swift/country/${code}`,
+    cover: { slug: `swift-${code}`, bank_or_entity: `${name} SWIFT Codes` },
+  });
 }
 
 export default async function SwiftCountryHubPage({ params }) {

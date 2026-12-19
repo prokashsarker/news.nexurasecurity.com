@@ -10,10 +10,12 @@ import {
   getPostOgImageUrl,
 } from "@/lib/seed-data";
 import { DESK_BYLINES, formatDispatchDate } from "@/components/ArticleCard";
+import { SITE_URL, buildMetadata } from "@/lib/seo";
 import AdSlot from "@/components/AdSlot";
+import ShareButtons from "@/components/ShareButtons";
 
 export async function generateStaticParams() {
-  const posts = await getPosts({ limit: 50 });
+  const posts = await getPosts({ limit: 500 });
   return posts.map((post) => ({
     country: post.country,
     slug: post.slug,
@@ -24,35 +26,18 @@ export async function generateMetadata({ params }) {
   const { country, slug } = await params;
   const post = await getPostBySlug(country, slug);
   if (!post) return {};
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://news.nexurasecurity.com";
-  const absoluteImageUrl = `${siteUrl}${getPostOgImageUrl(post)}`;
 
-  return {
+  return buildMetadata({
     title: post.title,
     description: post.summary,
-    alternates: { canonical: `/${post.country}/${post.slug}` },
-    openGraph: {
-      title: post.title,
-      description: post.summary,
-      type: "article",
+    path: `/${post.country}/${post.slug}`,
+    cover: post,
+    article: {
       publishedTime: post.created_at,
-      images: [
-        {
-          url: absoluteImageUrl,
-          width: 1200,
-          height: 675,
-          alt: post.title,
-        },
-      ],
+      modifiedTime: post.created_at,
+      section: CATEGORIES[post.category]?.label,
     },
-    twitter: {
-      card: "summary_large_image",
-      title: post.title,
-      description: post.summary,
-      images: [absoluteImageUrl],
-    },
-  };
+  });
 }
 
 export default async function ArticleDetailPage({ params }) {
@@ -86,8 +71,7 @@ async function ArticleDetailContent({ params }) {
 
   const takeaways = Array.isArray(post.key_takeaways) ? post.key_takeaways : [];
 
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://news.nexurasecurity.com";
+  const siteUrl = SITE_URL;
   const ogImagePath = getPostOgImageUrl(post);
   const absoluteImageUrl = `${siteUrl}${ogImagePath}`;
 
@@ -103,7 +87,10 @@ async function ArticleDetailContent({ params }) {
     author: {
       "@type": "Organization",
       name: deskName,
+      url: `${siteUrl}/about`,
     },
+    articleSection: category.label,
+    isAccessibleForFree: true,
     publisher: {
       "@type": "Organization",
       name: "Nexura Dispatch",
@@ -188,6 +175,13 @@ async function ArticleDetailContent({ params }) {
             <span className="font-mono">{post.read_time || "3 min read"}</span>
           </div>
 
+          <div className="mt-4">
+            <ShareButtons
+              url={`${siteUrl}/${post.country}/${post.slug}`}
+              title={post.title}
+            />
+          </div>
+
           {/* Editorial Graphic */}
           <div className="my-6 border border-gray-200 rounded-sm overflow-hidden bg-slate-950">
             <img
@@ -246,7 +240,7 @@ async function ArticleDetailContent({ params }) {
                 rel="nofollow noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 rounded-sm transition-colors self-start sm:self-auto"
               >
-                View Official Notice <ExternalLink className="w-3.5 h-3.5" />
+                View Source <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
 
@@ -320,8 +314,7 @@ async function ArticleDetailContent({ params }) {
               Need a Bank Wire Code?
             </h3>
             <p className="text-xs text-gray-600 mt-1.5 mb-3">
-              Look up verified SWIFT/BIC codes, ABA routing numbers, and wire
-              transfer fees.
+              Look up verified SWIFT/BIC codes and head office addresses.
             </p>
             <Link
               href="/swift"
