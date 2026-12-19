@@ -72,7 +72,14 @@ body {
   color: #0f172a;
 }
 
-/* Collapse the whole ad box when AdSense has no ad to show */
-.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
-  display: none;
+/* Keep the ad box closed until AdSense reports a real ad, so an empty
+   response never opens and then closes a gap. Width must stay intact:
+   AdSense measures it to pick the ad size. */
+.ad-slot:not(:has(ins.adsbygoogle[data-ad-status="filled"])) {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin-block: 0 !important;
+  padding-block: 0;
+  border-width: 0;
+  overflow: hidden;
 }

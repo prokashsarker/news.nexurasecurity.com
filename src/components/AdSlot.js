@@ -49,7 +49,7 @@ export default function AdSlot({
       <p className="text-[10px] font-mono uppercase tracking-widest text-gray-600 mb-2">
         {label}
       </p>
-      <div ref={containerRef} className="min-h-[90px]">
+      <div ref={containerRef}>
         {ready && (
           <ins
             className="adsbygoogle"
