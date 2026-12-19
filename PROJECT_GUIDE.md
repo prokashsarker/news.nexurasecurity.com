@@ -42,13 +42,14 @@ Tables in `public` schema:
 ## 4. Automated Editorial Bot (`scripts/bot.mjs` & `.github/workflows/daily-bot.yml`)
 
 - **Schedule (Node.js 22+ required for `@supabase/supabase-js`):**
-  - Primary cron: `23 13 * * *` (13:23 UTC / 7:23 PM BST)
-  - Backup cron: `41 19 * * *` (19:41 UTC / 1:41 AM BST)
+  - `17 2`, `37 6`, `23 11` and `47 15` UTC daily. GitHub often starts scheduled runs hours late, so several slots are used; the daily cap makes extra runs no-ops.
   - Manual trigger: `workflow_dispatch`
 - **Daily Cap Guard:** At startup, `runBot()` counts rows in `posts` created since `00:00:00 UTC` of the current day. Once `MAX_POSTS_PER_RUN` (`3`) is reached, backup runs exit immediately without duplicate posting.
 - **Models & JSON Mode:** Uses `MODEL_CANDIDATES` (`gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash-lite`) with `responseMimeType: "application/json"` and `temperature: 0.4`.
 - **Manual Extra Posts:** Run `node --env-file=.env.local scripts/bot.mjs --extra=2` to publish extra posts on demand without bypassing normal daily cron caps.
-- **Categories & Rich Feeds:** Covers `bank_alert`, `data_breach` (BleepingComputer, CISA, The Hacker News, SecurityWeek), `web_security` (Wordfence, Patchstack), `settlement` (Top Class Actions), `insurance`, and `saas`.
+- **Sources:** Only sources with the full story: full-text feeds, or official bodies whose announcement page is read (`fetchPage`): Federal Reserve, CFPB, FTC, FCA, Bank of England, Bank of Canada, RBA, APRA, CISA, NCSC, Wordfence, Patchstack, Krebs, Risk & Insurance, Cloudflare, AWS. Do not add headline-only feeds such as Google News; the model invents the rest.
+- **Accuracy Guards:** Skips items older than `MAX_AGE_DAYS` (3) or with less than `MIN_SOURCE_CHARS` of text, and rejects any article with a figure that is not in the source. Some days may therefore have fewer than 3 posts.
+- **Dry Run:** `node --env-file=.env.local scripts/bot.mjs --dry-run` prints articles without publishing.
 - **Editorial & AdSense Safety Rules:**
   - Enforces zero fabrication, varied sentence rhythm, active voice, and bans common AI clichés.
   - Strict AdSense anti-exploit guard: never includes exploit code, attack payloads, shell commands, or how-to-hack instructions; focuses strictly on factual incident reporting and defensive mitigation.
