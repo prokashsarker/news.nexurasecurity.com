@@ -192,7 +192,12 @@ async function ArticleDetailContent({ params }) {
             </div>
           )}
 
-          <AdSlot className="my-6" />
+          <AdSlot
+            slot="4921900903"
+            format="fluid"
+            layout="in-article"
+            className="my-6"
+          />
 
           {/* Article Body */}
           <div

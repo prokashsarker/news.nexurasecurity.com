@@ -6,6 +6,7 @@ export default function AdSlot({
   label = "Advertisement",
   slot = "9317963993",
   format = "auto",
+  layout,
   className = "",
 }) {
   const pushed = useRef(false);
@@ -31,11 +32,18 @@ export default function AdSlot({
       <div className="min-h-[90px] overflow-hidden">
         <ins
           className="adsbygoogle"
-          style={{ display: "block" }}
+          style={
+            layout === "in-article"
+              ? { display: "block", textAlign: "center" }
+              : { display: "block" }
+          }
           data-ad-client="ca-pub-8081953118731070"
           data-ad-slot={slot}
           data-ad-format={format}
-          data-full-width-responsive="true"
+          {...(layout ? { "data-ad-layout": layout } : {})}
+          {...(layout !== "in-article"
+            ? { "data-full-width-responsive": "true" }
+            : {})}
         />
       </div>
     </aside>
