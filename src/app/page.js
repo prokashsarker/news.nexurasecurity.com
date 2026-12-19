@@ -109,7 +109,7 @@ export default async function HomePage() {
         {/* Right Utility & Reference Rail */}
         <aside className="lg:col-span-4 space-y-6">
           <SwiftQuickLookup codes={swiftCodes} />
-          <AdSlot label="Sponsored" />
+          <AdSlot />
           <LoanCalculator />
 
           <div className="bg-white border border-gray-200 rounded-sm p-5">

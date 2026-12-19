@@ -75,6 +75,15 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${inter.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full`}
     >
+      <head>
+        {/* Plain tag, not next/script: AdSense rejects data-nscript, and its
+            crawler needs the tag in the server-rendered HTML. */}
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8081953118731070"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#faf9f6] text-gray-900">
         <script
           type="application/ld+json"
@@ -83,13 +92,6 @@ export default function RootLayout({ children }) {
         <SiteHeader />
         <div className="flex-1">{children}</div>
         <SiteFooter />
-        <Script
-          id="google-adsense"
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8081953118731070"
-          crossOrigin="anonymous"
-          strategy="afterInteractive"
-        />
         <Script id="microsoft-clarity" strategy="afterInteractive">
           {`
             (function(c,l,a,r,i,t,y){

@@ -196,7 +196,7 @@ async function ArticleDetailContent({ params }) {
             slot="4921900903"
             format="fluid"
             layout="in-article"
-            className="my-6"
+            className="my-6 -mx-6 sm:mx-0"
           />
 
           {/* Article Body */}
