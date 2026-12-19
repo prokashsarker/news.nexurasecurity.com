@@ -1,10 +1,12 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Crawlers that read only the first HTML. They wait for the title, description
-  // and share image. This replaces the built-in list, so it repeats it and adds
-  // Telegram, Pinterest, Googlebot and the AI search crawlers.
+  // Link-preview and on-demand readers, which need the title and share image in
+  // <head> on the first request. This replaces the built-in list, so it repeats
+  // it and adds Telegram, Pinterest and the AI assistants that open shared links.
+  // Every match skips the page cache, so leave out bulk crawlers: Googlebot runs
+  // JavaScript, and the others find the same tags further down the HTML.
   htmlLimitedBots:
-    /[\w-]+-Google|Google-[\w-]+|Googlebot|Chrome-Lighthouse|Slurp|DuckDuckBot|DuckAssistBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|meta-external|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Pinterest|GPTBot|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|ClaudeBot|Claude-User|Claude-SearchBot|Amazonbot|CCBot/i,
+    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|DuckAssistBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Pinterest|ChatGPT-User|Perplexity-User|Claude-User/i,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
