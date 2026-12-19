@@ -68,7 +68,7 @@ export async function getPostBySlug(country, slug) {
 
 export async function getSwiftCodes({ country, limit = 5000 } = {}) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("days");
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -107,7 +107,7 @@ export async function getSwiftCodes({ country, limit = 5000 } = {}) {
 
 export async function getSwiftCountries() {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("days");
 
   const codes = await getSwiftCodes({ limit: 5000 });
   const counts = {};
