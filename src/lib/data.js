@@ -80,6 +80,7 @@ export async function getSwiftCodes({ country, limit = 5000 } = {}) {
           .from("swift_codes")
           .select("*")
           .order("bank_name", { ascending: true })
+          .order("slug", { ascending: true }) // stable order across pages
           .range(from, to);
 
         if (country) {

@@ -42,7 +42,7 @@ export default async function SwiftCountryHubPage({ params }) {
 async function SwiftCountryHubContent({ params }) {
   const { country } = await params;
   const normalized = resolveCountryCode(country);
-  const codes = await getSwiftCodes({ country: normalized, limit: 1000 });
+  const codes = await getSwiftCodes({ country: normalized });
   if (!codes || codes.length === 0) return notFound();
 
   const countryName = getCountryDisplayName(normalized);

@@ -337,6 +337,11 @@ async function runBot() {
 
   await pingIndexNow(newlyPublishedUrls);
   console.log(`Run complete. Total published: ${publishedCount}`);
+  if (publishedCount === 0) {
+    // Mark the workflow run as failed so a day without posts is visible
+    console.error("No articles were published today.");
+    process.exitCode = 1;
+  }
 }
 
 runBot();

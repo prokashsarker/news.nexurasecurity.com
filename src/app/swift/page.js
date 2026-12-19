@@ -11,10 +11,21 @@ export const metadata = {
 };
 
 export default async function SwiftDirectoryPage() {
-  const [codes, countries] = await Promise.all([
-    getSwiftCodes({ limit: 2000 }),
+  const [allCodes, countries] = await Promise.all([
+    getSwiftCodes(),
     getSwiftCountries(),
   ]);
+
+  // Send the client table only the fields it renders
+  const codes = allCodes.map((item) => ({
+    slug: item.slug,
+    bank_name: item.bank_name,
+    swift_code: item.swift_code,
+    city: item.city,
+    country: item.country,
+    routing_number: item.routing_number,
+    wire_fee: item.wire_fee,
+  }));
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
