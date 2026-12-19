@@ -1,5 +1,7 @@
 import { cacheLife } from "next/cache";
 import { supabase, isSupabaseConfigured } from "./supabase";
+import { isPassiveBic } from "./swift";
+import { toVerifiedRow } from "./swift-verified";
 import { SEED_POSTS, SEED_SWIFT_CODES } from "./seed-data";
 
 export async function getPosts({ category, country, limit = 30 } = {}) {
@@ -25,9 +27,13 @@ export async function getPosts({ category, country, limit = 30 } = {}) {
       if (!error && data && data.length > 0) {
         return data;
       }
+      if (!error) return [];
     } catch {
-      // Fallback gracefully to editorial seed data when database is not yet populated
+      // Fall through to the error below
     }
+    // Throwing keeps the last good cached page; sample stories must never be
+    // served as news.
+    throw new Error("Could not load posts");
   }
 
   let filtered = [...SEED_POSTS];
@@ -51,14 +57,13 @@ export async function getPostBySlug(country, slug) {
         .select("*")
         .eq("country", country)
         .eq("slug", slug)
-        .single();
+        .maybeSingle();
 
-      if (!error && data) {
-        return data;
-      }
+      if (!error) return data;
     } catch {
-      // Fall through to seed lookup
+      // Fall through to the error below
     }
+    throw new Error("Could not load post");
   }
 
   return (
@@ -93,7 +98,10 @@ export async function getSwiftCodes({ country, limit = 5000 } = {}) {
         if (data.length < pageSize) break;
       }
       if (all.length > 0) {
-        return all;
+        // Codes that cannot receive wires go last
+        const usableFirst = (a, b) =>
+          Number(isPassiveBic(a.swift_code)) - Number(isPassiveBic(b.swift_code));
+        return all.map(toVerifiedRow).filter(Boolean).sort(usableFirst);
       }
     } catch {
       // Fallback to seed SWIFT directory
@@ -135,7 +143,7 @@ export async function getSwiftBySlug(slug) {
         .single();
 
       if (!error && data) {
-        return data;
+        return toVerifiedRow(data);
       }
     } catch {
       // Fallback to seed

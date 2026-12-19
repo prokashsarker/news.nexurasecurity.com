@@ -2,9 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSwiftCodes } from "@/lib/data";
+import { toSwiftListItem } from "@/lib/swift";
 import { getCountryDisplayName, resolveCountryCode } from "@/lib/seed-data";
 import SwiftDirectoryTable from "@/components/SwiftDirectoryTable";
 import AdSlot from "@/components/AdSlot";
+import SwiftDataNotice from "@/components/SwiftDataNotice";
 
 export function generateStaticParams() {
   return [
@@ -21,7 +23,8 @@ export async function generateMetadata({ params }) {
   const name = getCountryDisplayName(code);
   return {
     title: `${name} Bank SWIFT / BIC Codes Directory`,
-    description: `Browse verified SWIFT/BIC codes, branch cities, and international wire instructions for banks in ${name}.`,
+    description: `SWIFT/BIC codes for banks in ${name}, checked against official records, with head office addresses.`,
+    alternates: { canonical: `/swift/country/${code}` },
   };
 }
 
@@ -69,14 +72,17 @@ async function SwiftCountryHubContent({ params }) {
           {countryName} SWIFT / BIC Codes
         </h1>
         <p className="text-gray-600 text-sm sm:text-base mt-2 max-w-2xl">
-          Official SWIFT/BIC wire transfer codes for financial institutions in{" "}
+          SWIFT/BIC codes, checked against official records, for institutions in{" "}
           {countryName}. Select any bank for full transfer instructions.
         </p>
       </div>
 
       <AdSlot className="mb-8" />
 
-      <SwiftDirectoryTable codes={codes} showCountryColumn={false} />
+      <SwiftDirectoryTable
+        codes={codes.map(toSwiftListItem)}
+        showCountryColumn={false} />
+      <SwiftDataNotice />
     </main>
   );
 }

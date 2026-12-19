@@ -33,14 +33,14 @@ export default function ArticleCard({ post, featured = false }) {
     return (
       <article className="bg-white border border-gray-200 rounded-sm overflow-hidden">
         <div className="grid md:grid-cols-12">
-          <div className="md:col-span-6 bg-slate-950 flex items-center justify-center">
+          <div className="md:col-span-6 bg-slate-950">
             <img
               src={coverUrl}
-              alt={post.title}
+              alt=""
               width={1200}
               height={675}
               fetchPriority="high"
-              className="w-full aspect-[16/9] object-contain"
+              className="w-full h-full aspect-[16/9] object-cover"
             />
           </div>
           <div className="md:col-span-6 p-6 flex flex-col justify-between">
@@ -82,7 +82,7 @@ export default function ArticleCard({ post, featured = false }) {
         <Link href={href} className="block bg-slate-900 aspect-[16/9] overflow-hidden border-b border-gray-100">
           <img
             src={coverUrl}
-            alt={post.title}
+            alt=""
             width={640}
             height={360}
             loading="lazy"

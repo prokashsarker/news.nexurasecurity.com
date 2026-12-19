@@ -1,0 +1,36 @@
+name: Daily SWIFT Codes Bot
+
+on:
+  schedule:
+    # Two slots because GitHub can start scheduled runs hours late or skip them.
+    # The bot stops at 25 codes per UTC day.
+    - cron: '52 4 * * *' # 10:52 AM Dhaka
+    - cron: '8 13 * * *' # 7:08 PM Dhaka
+  workflow_dispatch:
+
+concurrency:
+  group: daily-swift-bot
+  cancel-in-progress: false
+
+jobs:
+  add-swift-codes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Add confirmed SWIFT codes
+        run: node scripts/swift-bot.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

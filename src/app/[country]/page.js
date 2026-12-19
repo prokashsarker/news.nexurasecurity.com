@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getPosts, getSwiftCodes } from "@/lib/data";
-import { COUNTRIES } from "@/lib/seed-data";
+import { getPosts } from "@/lib/data";
+import { COUNTRIES, SEED_SWIFT_CODES } from "@/lib/seed-data";
+import { toSwiftListItem } from "@/lib/swift";
 import ArticleCard from "@/components/ArticleCard";
 import SwiftQuickLookup from "@/components/SwiftQuickLookup";
 import AdSlot from "@/components/AdSlot";
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }) {
   return {
     title: `${info.name} Banking, Breach & Settlement Advisories`,
     description: `Latest verified financial notices, consumer settlements, data breach alerts, and bank wire codes for ${info.name}.`,
+    alternates: { canonical: `/${country}` },
   };
 }
 
@@ -27,10 +29,10 @@ export default async function CountryEditionPage({ params }) {
   if (!VALID_COUNTRIES.includes(country)) return notFound();
 
   const info = COUNTRIES[country];
-  const [posts, swiftCodes] = await Promise.all([
-    getPosts({ country, limit: 24 }),
-    getSwiftCodes({ country }),
-  ]);
+  const posts = await getPosts({ country, limit: 24 });
+  const popularCodes = SEED_SWIFT_CODES.filter((c) => c.country === country)
+    .slice(0, 5)
+    .map(toSwiftListItem);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
@@ -71,7 +73,7 @@ export default async function CountryEditionPage({ params }) {
         </div>
 
         <aside className="lg:col-span-4 space-y-6">
-          <SwiftQuickLookup codes={swiftCodes} />
+          <SwiftQuickLookup popular={popularCodes} country={country} />
           <AdSlot />
         </aside>
       </div>

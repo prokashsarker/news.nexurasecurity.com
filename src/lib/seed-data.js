@@ -1,3 +1,5 @@
+import { isPassiveBic } from "./swift.js";
+
 export const CATEGORIES = {
   bank_alert: {
     id: "bank_alert",
@@ -125,25 +127,33 @@ function extractEntityTokens(text) {
     .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
 }
 
+// True when every distinctive word of the story's entity is in the bank's name
+// ("HSBC UK" matches "HSBC Bank Canada"; "CISA" matches no bank)
+function isEntityBank(entity, bankName) {
+  const entityTokens = extractEntityTokens(entity);
+  const bankTokens = new Set(extractEntityTokens(bankName));
+  return entityTokens.length > 0 && entityTokens.every((t) => bankTokens.has(t));
+}
+
 export function findMatchingSwiftForPost(post, swiftCodes = []) {
-  const haystack = `${post?.bank_or_entity || ""} ${post?.title || ""}`.toLowerCase();
-  const matches = [];
-  for (const item of swiftCodes) {
-    const tokens = extractEntityTokens(item.bank_name);
-    if (tokens.some((t) => haystack.includes(t))) {
-      matches.push(item);
-      if (matches.length >= 3) break;
-    }
-  }
-  return matches;
+  if (post?.category !== "bank_alert") return [];
+  return swiftCodes
+    .filter(
+      (item) =>
+        !isPassiveBic(item.swift_code) &&
+        isEntityBank(post.bank_or_entity, item.bank_name)
+    )
+    .sort(
+      (a, b) =>
+        Number(b.country === post.country) - Number(a.country === post.country)
+    )
+    .slice(0, 3);
 }
 
 export function findMatchingPostsForSwift(swift, posts = []) {
-  const tokens = extractEntityTokens(swift?.bank_name || "");
-  const directMatches = posts.filter((p) => {
-    const text = `${p.bank_or_entity || ""} ${p.title || ""}`.toLowerCase();
-    return tokens.some((t) => text.includes(t));
-  });
+  const directMatches = posts.filter((p) =>
+    isEntityBank(p.bank_or_entity, swift?.bank_name)
+  );
   if (directMatches.length >= 3) return directMatches.slice(0, 4);
 
   const seen = new Set(directMatches.map((p) => p.slug));
@@ -155,10 +165,9 @@ export function findMatchingPostsForSwift(swift, posts = []) {
 
 export function getPostOgImageUrl(post, { compact = false } = {}) {
   const params = new URLSearchParams({
-    title: post?.title || "Nexura Dispatch",
+    seed: post?.slug || "nexura-dispatch",
     category: post?.category || "bank_alert",
-    entity: post?.bank_or_entity || "Nexura Research",
-    country: post?.country || "global",
+    entity: post?.bank_or_entity || "Nexura Dispatch",
   });
   if (compact) {
     params.set("size", "card");
@@ -411,7 +420,6 @@ export const SEED_SWIFT_CODES = [
     country: "us",
     city: "New York, NY",
     address: "383 Madison Avenue, New York, NY 10179, USA",
-    wire_fee: "$15 Incoming / $40–$50 Outgoing International",
     slug: "chase-bank-us-chasus33",
     guide_html: `
       <h2>How to Use CHASUS33 for International Wires</h2>
@@ -433,7 +441,6 @@ export const SEED_SWIFT_CODES = [
     country: "us",
     city: "New York, NY",
     address: "100 North Tryon Street, Charlotte, NC 28255, USA",
-    wire_fee: "$15 Incoming / $45 Outgoing International (USD)",
     slug: "bank-of-america-us-bofaus3n",
     guide_html: `
       <h2>Bank of America SWIFT Code Guide</h2>
@@ -453,7 +460,6 @@ export const SEED_SWIFT_CODES = [
     country: "us",
     city: "San Francisco, CA",
     address: "420 Montgomery Street, San Francisco, CA 94104, USA",
-    wire_fee: "$15 Incoming / $40 Outgoing",
     slug: "wells-fargo-us-wfbius6s",
     guide_html: `
       <h2>Wells Fargo International Wire Instructions</h2>
@@ -468,7 +474,6 @@ export const SEED_SWIFT_CODES = [
     country: "us",
     city: "New York, NY",
     address: "388 Greenwich Street, New York, NY 10013, USA",
-    wire_fee: "$15 Incoming / $35–$45 Outgoing",
     slug: "citibank-us-citius33",
     guide_html: `
       <h2>Citibank US SWIFT/BIC Instructions</h2>
@@ -479,11 +484,9 @@ export const SEED_SWIFT_CODES = [
     id: 5,
     bank_name: "HSBC UK Bank plc",
     swift_code: "HBUKGB4B",
-    routing_number: "40-05-30 (Sort Code Example)",
     country: "uk",
     city: "London",
     address: "1 Centenary Square, Birmingham B1 1HQ, United Kingdom",
-    wire_fee: "£0 Incoming (GBP) / £5–£9 Outgoing",
     slug: "hsbc-uk-hbukgb4b",
     guide_html: `
       <h2>HSBC UK IBAN & SWIFT Instructions</h2>
@@ -494,11 +497,9 @@ export const SEED_SWIFT_CODES = [
     id: 6,
     bank_name: "Barclays Bank UK PLC",
     swift_code: "BUKBGB22",
-    routing_number: "20-00-00 (Head Office Sort Code)",
     country: "uk",
     city: "London",
     address: "1 Churchill Place, London E14 5HP, United Kingdom",
-    wire_fee: "£0–£6 Incoming / £0 Online SEPA",
     slug: "barclays-uk-bukbgb22",
     guide_html: `
       <h2>Barclays UK Retail SWIFT Code</h2>
@@ -509,11 +510,9 @@ export const SEED_SWIFT_CODES = [
     id: 7,
     bank_name: "Lloyds Bank plc",
     swift_code: "LOYDGB2L",
-    routing_number: "30-00-02 (Sort Code Prefix)",
     country: "uk",
     city: "London",
     address: "25 Gresham Street, London EC2V 7HN, United Kingdom",
-    wire_fee: "£0–£7 Incoming / £9.50 Standard Outgoing",
     slug: "lloyds-bank-uk-loydgb2l",
     guide_html: `
       <h2>Lloyds Bank International Transfers</h2>
@@ -528,7 +527,6 @@ export const SEED_SWIFT_CODES = [
     country: "ca",
     city: "Toronto, ON",
     address: "200 Bay Street, Toronto, ON M5J 2J5, Canada",
-    wire_fee: "$17 CAD Incoming / $45+ CAD Outgoing",
     slug: "rbc-canada-royccat2",
     guide_html: `
       <h2>RBC Canada International Wire Details</h2>
@@ -543,7 +541,6 @@ export const SEED_SWIFT_CODES = [
     country: "ca",
     city: "Toronto, ON",
     address: "55 King Street West, Toronto, ON M5K 1A2, Canada",
-    wire_fee: "$17.50 CAD Incoming / $30–$50 CAD Outgoing",
     slug: "td-bank-canada-tdomcatttor",
     guide_html: `
       <h2>TD Canada Trust Wire Instructions</h2>
@@ -554,11 +551,9 @@ export const SEED_SWIFT_CODES = [
     id: 10,
     bank_name: "Commonwealth Bank of Australia",
     swift_code: "CTBAAU2S",
-    routing_number: "062-000 (BSB Example)",
     country: "au",
     city: "Sydney, NSW",
     address: "201 Sussex Street, Sydney NSW 2000, Australia",
-    wire_fee: "$10–$11 AUD Incoming / $6–$22 AUD Outgoing",
     slug: "commbank-australia-ctbaau2s",
     guide_html: `
       <h2>CommBank Australia SWIFT / BIC Guide</h2>
@@ -569,11 +564,9 @@ export const SEED_SWIFT_CODES = [
     id: 11,
     bank_name: "Westpac Banking Corporation",
     swift_code: "WPACAU2S",
-    routing_number: "032-000 (BSB Example)",
     country: "au",
     city: "Sydney, NSW",
     address: "275 Kent Street, Sydney NSW 2000, Australia",
-    wire_fee: "$12 AUD Incoming / $20 AUD Outgoing",
     slug: "westpac-australia-wpacau2s",
     guide_html: `
       <h2>Westpac Australia Wire Instructions</h2>
@@ -584,11 +577,9 @@ export const SEED_SWIFT_CODES = [
     id: 12,
     bank_name: "ANZ Bank (Australia)",
     swift_code: "ANZBAU3M",
-    routing_number: "012-003 (BSB Example)",
     country: "au",
     city: "Melbourne, VIC",
     address: "833 Collins Street, Docklands VIC 3008, Australia",
-    wire_fee: "$15 AUD Incoming / $18 AUD Outgoing",
     slug: "anz-australia-anzbau3m",
     guide_html: `
       <h2>ANZ Australia International Wire Guide</h2>

@@ -6,8 +6,10 @@ import {
   getCountryDisplayName,
   findMatchingPostsForSwift,
 } from "@/lib/seed-data";
+import { isPassiveBic } from "@/lib/swift";
 import CopyButton from "@/components/CopyButton";
 import AdSlot from "@/components/AdSlot";
+import SwiftDataNotice from "@/components/SwiftDataNotice";
 
 export async function generateStaticParams() {
   const codes = await getSwiftCodes({ limit: 100 });
@@ -18,9 +20,16 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const data = await getSwiftBySlug(slug);
   if (!data) return {};
+  const passive = isPassiveBic(data.swift_code);
+  const city = formatCityName(data.city);
   return {
-    title: `${data.bank_name} SWIFT Code (${data.swift_code}) & Wire Guide`,
-    description: `Official SWIFT/BIC code ${data.swift_code} for ${data.bank_name} in ${data.city}. Includes BIC breakdown, routing details, and wire transfer checklist.`,
+    title: passive
+      ? `${data.bank_name} BIC Code (${data.swift_code})`
+      : `${data.bank_name} SWIFT Code (${data.swift_code}) & Wire Guide`,
+    description: passive
+      ? `${data.swift_code} is the BIC for ${data.bank_name} in ${city}. Its format marks a passive code, which cannot receive SWIFT wires directly. See what to use instead.`
+      : `SWIFT/BIC code ${data.swift_code} for ${data.bank_name} in ${city}. Checked against official records, with head office address and wire checklist.`,
+    alternates: { canonical: `/swift/${data.slug}` },
   };
 }
 
@@ -31,14 +40,33 @@ function buildDynamicGuideHtml(data, countryName) {
   const locationChars = code.slice(6, 8);
   const branchChars = code.length === 11 ? code.slice(8, 11) : "XXX (Primary Office)";
 
+  if (isPassiveBic(code)) {
+    return `
+    <h2>Can You Send a Wire to ${code}?</h2>
+    <p>Not directly. The eighth character of this BIC is <strong>1</strong>, which normally marks a passive participant: <strong>${data.bank_name}</strong> is listed in the BIC directory but is not connected to the SWIFT network. Payments to it go through another bank that is connected.</p>
+    <h2>What to Do Instead</h2>
+    <ul>
+      <li>Ask ${data.bank_name} for its current payment instructions, including the name and SWIFT code of the bank that receives wires for it.</li>
+      <li>Confirm those details by calling a phone number you already trust, not one from an email.</li>
+      <li>Use this BIC only where a form asks you to identify the institution, not as the receiving bank of a wire.</li>
+    </ul>
+    <h2>BIC Structure</h2>
+    <ul>
+      <li><strong>Institution (${bankChars}):</strong> ${data.bank_name}.</li>
+      <li><strong>Country (${countryChars}):</strong> ${countryName}.</li>
+      <li><strong>Location (${locationChars}):</strong> The final 1 marks the passive status.</li>
+    </ul>
+  `;
+  }
+
   return `
     <h2>How to Use ${code} for International Wires</h2>
-    <p>When sending or receiving an international wire transfer with <strong>${data.bank_name}</strong> in ${data.city}, ${countryName}, provide the sending institution with the SWIFT/BIC code <strong>${code}</strong> alongside the beneficiary's full legal name and account number (or IBAN where applicable).</p>
+    <p>When sending or receiving an international wire transfer with <strong>${data.bank_name}</strong>, ${countryName}, provide the sending institution with the SWIFT/BIC code <strong>${code}</strong> alongside the beneficiary's full legal name and account number (or IBAN where applicable).</p>
     <h2>SWIFT / BIC Code Structure Breakdown</h2>
     <ul>
       <li><strong>Bank Code (${bankChars}):</strong> Identifies ${data.bank_name} on the global SWIFT network.</li>
       <li><strong>Country Code (${countryChars}):</strong> Represents ${countryName}.</li>
-      <li><strong>Location Code (${locationChars}):</strong> Designates the primary clearing hub (${data.city}).</li>
+      <li><strong>Location Code (${locationChars}):</strong> Set by SWIFT when the code was assigned. It is not a city abbreviation you can decode.</li>
       <li><strong>Branch Code (${branchChars}):</strong> Identifies the specific branch or head office.</li>
     </ul>
     <h2>Frequently Asked Questions</h2>
@@ -67,15 +95,13 @@ function formatCityName(city) {
   return (city || "").replace(/,([A-Za-z]{2})\b/g, (_, st) => `, ${st.toUpperCase()}`).trim();
 }
 
-function isRealStreetAddress(address, city) {
-  if (!address) return false;
-  const cleanAddr = address.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const cleanCity = (city || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (!cleanAddr || cleanAddr === cleanCity) return false;
-  if (cleanCity && cleanAddr.startsWith(cleanCity) && cleanAddr.length - cleanCity.length < 18) {
-    return false;
-  }
-  return true;
+function formatDate(value) {
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 async function SwiftDetailContent({ params }) {
@@ -88,7 +114,7 @@ async function SwiftDetailContent({ params }) {
 
   const countryName = getCountryDisplayName(data.country);
   const displayCity = formatCityName(data.city);
-  const hasStreetAddress = isRealStreetAddress(data.address, data.city);
+  const hasStreetAddress = Boolean(data.address);
   const isHeadOffice =
     (data.swift_code || "").length === 8 ||
     (data.swift_code || "").toUpperCase().endsWith("XXX");
@@ -115,7 +141,7 @@ async function SwiftDetailContent({ params }) {
 
       <article className="bg-white border border-gray-200 rounded-sm p-6 sm:p-10">
         <span className="font-mono text-xs uppercase tracking-widest text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-sm">
-          {countryName} • Wire Reference
+          {countryName} • BIC Reference
         </span>
 
         <h1 className="font-serif text-3xl sm:text-4xl font-bold text-gray-950 mt-3">
@@ -165,15 +191,34 @@ async function SwiftDetailContent({ params }) {
             </span>
           </div>
 
-          {data.wire_fee && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-gray-600 font-medium">
-                Standard Wire Fees
-              </span>
-              <span className="text-gray-900 font-medium">{data.wire_fee}</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-gray-600 font-medium">Last Checked</span>
+            <span className="text-gray-900 text-right">
+              {formatDate(data.verified_at)} against{" "}
+              {data.source_url ? (
+                <a href={data.source_url} className="underline" rel="noopener">
+                  the bank&apos;s website
+                </a>
+              ) : (
+                <a
+                  href="https://search.gleif.org/"
+                  className="underline"
+                  rel="noopener"
+                >
+                  GLEIF records
+                </a>
+              )}
+            </span>
+          </div>
         </div>
+
+        {isPassiveBic(data.swift_code) && (
+          <p className="my-6 border-l-4 border-amber-600 bg-amber-50 p-4 text-sm text-amber-950 leading-relaxed">
+            <strong>Do not use this code as the receiving bank of a wire.</strong>{" "}
+            Its format marks a passive participant, which is not connected to
+            the SWIFT network. Ask the institution which bank receives wires for it.
+          </p>
+        )}
 
         <AdSlot className="my-6" />
 
@@ -183,8 +228,10 @@ async function SwiftDetailContent({ params }) {
         />
 
         <div className="mt-8 pt-6 border-t border-gray-200 text-xs text-gray-600">
-          Note: Always confirm branch-specific wire instructions and intermediary
-          bank requirements inside your online banking portal before sending funds.
+          Before you send money, confirm this code with the bank or the person
+          you are paying.
+          {hasStreetAddress &&
+            " The address is the head office, not a local branch. Branches may use a different code."}
         </div>
 
         {relatedNews.length > 0 && (
@@ -211,6 +258,7 @@ async function SwiftDetailContent({ params }) {
           </section>
         )}
       </article>
+      <SwiftDataNotice />
     </main>
   );
 }

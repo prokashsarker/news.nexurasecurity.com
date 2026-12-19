@@ -57,14 +57,17 @@ Tables in `public` schema:
 
 ---
 
-## 5. Phased Global SWIFT Directory (`scripts/import-swift.mjs`)
+## 5. Global SWIFT Directory (`scripts/swift-bot.mjs`)
 
-- **Source:** `PeterNotenboom/SwiftCodes` (`master/AllCountries/<ISO>.json` on GitHub).
-- **Phase 1 (Completed):** 200 Tier-1 head-office banks (50 each for `US`, `GB`->`uk`, `CA`, `AU`) + 12 curated banks (`scripts/seed-swift.mjs`).
-- **Phase 2/3 Expansion Command (run locally after indexing grows):**
-  ```bash
-  node --env-file=.env.local scripts/import-swift.mjs --countries=DE,FR,NL,CH,SG,AE,IN,BD --limit=100
-  ```
+- **Daily SWIFT Bot:** `.github/workflows/daily-swift-bot.yml` adds up to 25 banks per UTC day from GLEIF records that carry a SWIFT-mapped BIC. Code, official name and address come from the same record.
+- **Order:** the `COUNTRIES` list in the script, highest-value countries first. The next country starts only when the previous one has no new banks left.
+- **Skipped:** codes or banks already listed, passive codes, branch codes, banks with several head-office codes, and banks without an address in that country.
+- **Preview without writing:** `node --env-file=.env.local scripts/swift-bot.mjs --dry-run` (add `--countries=BD` to preview one country).
+- **Never** take codes from an AI model or a hand-typed list. The old import scripts were removed because they did that or used an outdated list.
+- **Only verified codes are shown:** `src/lib/swift-verified.js` filters every row. A code is shown when it is in `src/lib/swift-verified.json`, was confirmed on the bank's own website (listed with its source in `swift-verified.js`), or was added by the bot after the list was made. Everything else stays in the database but is hidden.
+- **Monthly recheck:** `.github/workflows/monthly-swift-recheck.yml` runs `scripts/swift-recheck.mjs`, which compares every stored code and name with GLEIF, refreshes the addresses, and commits the new list. It refuses to write a list that shrank by more than 20%.
+- **Quotas:** neither script uses Gemini, so they do not compete with the article bot.
+- **Licence:** the BIC/LEI mapping may be used commercially only with the notice in `src/components/SwiftDataNotice.js`.
 - **Country Hubs & Directory UI:** `/swift` and `/swift/country/[country]` (supports both 2-letter codes like `/us` and full-name aliases like `/united-states` via `resolveCountryCode` in `src/lib/seed-data.js`), powered by `SwiftDirectoryTable.js` with instant search and 25-per-page pagination.
 - **Bidirectional Internal Linking:** `findMatchingSwiftForPost` and `findMatchingPostsForSwift` (`src/lib/seed-data.js`) automatically cross-link news articles (`src/app/[country]/[slug]/page.js`) and SWIFT pages (`src/app/swift/[slug]/page.js`).
 

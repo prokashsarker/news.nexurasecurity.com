@@ -1,4 +1,5 @@
 export const metadata = {
+  alternates: { canonical: "/contact" },
   title: "Contact the News Desk",
   description:
     "Reach the Nexura Dispatch editorial desk for corrections, breach tips, or general inquiries.",

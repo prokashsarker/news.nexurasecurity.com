@@ -51,6 +51,11 @@ export default function SiteFooter() {
                 SWIFT / BIC Directory
               </Link>
             </li>
+            <li>
+              <Link href="/mortgage-calculator" className="hover:text-white transition-colors">
+                Mortgage Calculator
+              </Link>
+            </li>
           </ul>
         </div>
 

@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { getPosts, getSwiftCodes } from "@/lib/data";
-import { CATEGORIES } from "@/lib/seed-data";
+import { getPosts } from "@/lib/data";
+import { CATEGORIES, SEED_SWIFT_CODES } from "@/lib/seed-data";
+import { toSwiftListItem } from "@/lib/swift";
 import ArticleCard from "@/components/ArticleCard";
 import SwiftQuickLookup from "@/components/SwiftQuickLookup";
 import LoanCalculator from "@/components/LoanCalculator";
 import AdSlot from "@/components/AdSlot";
 
+export const metadata = {
+  alternates: { canonical: "/" },
+};
+
 export default async function HomePage() {
-  const [posts, swiftCodes] = await Promise.all([
-    getPosts({ limit: 15 }),
-    getSwiftCodes(),
-  ]);
+  const posts = await getPosts({ limit: 15 });
+  const popularCodes = SEED_SWIFT_CODES.slice(0, 5).map(toSwiftListItem);
 
   const leadStory = posts[0];
   const secondaryStories = posts.slice(1, 7);
@@ -108,7 +111,7 @@ export default async function HomePage() {
 
         {/* Right Utility & Reference Rail */}
         <aside className="lg:col-span-4 space-y-6">
-          <SwiftQuickLookup codes={swiftCodes} />
+          <SwiftQuickLookup popular={popularCodes} />
           <AdSlot />
           <LoanCalculator />
 

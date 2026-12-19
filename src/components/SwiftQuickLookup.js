@@ -1,24 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, ArrowUpRight } from "lucide-react";
 import CopyButton from "./CopyButton";
 
-export default function SwiftQuickLookup({ codes = [] }) {
+export default function SwiftQuickLookup({ popular = [], country }) {
   const [query, setQuery] = useState("");
 
-  const filtered = codes
-    .filter((item) => {
-      const q = query.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        item.bank_name.toLowerCase().includes(q) ||
-        item.swift_code.toLowerCase().includes(q) ||
-        item.country.toLowerCase().includes(q)
-      );
-    })
-    .slice(0, 5);
+  const [results, setResults] = useState({ q: "", items: [] });
+  const q = query.trim().toLowerCase();
+
+  useEffect(() => {
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ q });
+        if (country) params.set("country", country);
+        const res = await fetch(`/api/swift-search?${params}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) setResults({ q, items: await res.json() });
+      } catch {
+        // Aborted by the next keystroke, or offline: keep the current list
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q, country]);
+
+  const isSearching = q.length >= 2;
+  const isLoading = isSearching && results.q !== q;
+  const filtered = isSearching ? results.items : popular;
 
   return (
     <div className="bg-white border border-gray-200 rounded-sm p-5">
@@ -34,7 +50,7 @@ export default function SwiftQuickLookup({ codes = [] }) {
         </Link>
       </div>
       <p className="text-xs text-gray-500 mb-3">
-        Verified wire codes for major US, UK, CA &amp; AU banks.
+        Find the wire code for a bank.
       </p>
 
       <div className="relative mb-3">
@@ -50,7 +66,9 @@ export default function SwiftQuickLookup({ codes = [] }) {
       </div>
 
       <div className="divide-y divide-gray-100">
-        {filtered.length === 0 ? (
+        {isLoading && filtered.length === 0 ? (
+          <p className="text-xs text-gray-500 py-3">Searching...</p>
+        ) : filtered.length === 0 ? (
           <p className="text-xs text-gray-500 py-3">No matching bank found.</p>
         ) : (
           filtered.map((item) => (

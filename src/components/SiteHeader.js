@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/category/insurance", label: "Insurance" },
   { href: "/category/saas", label: "SaaS & Cloud" },
   { href: "/swift", label: "SWIFT Directory" },
+  { href: "/mortgage-calculator", label: "Mortgage Calculator" },
 ];
 
 const REGION_LINKS = [
@@ -86,7 +87,7 @@ export default function SiteHeader() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <nav
             aria-label="Primary Categories"
-            className="flex items-center gap-6 py-3 text-sm font-medium text-gray-700"
+            className="flex items-center gap-5 py-3 overflow-x-auto text-sm font-medium text-gray-700"
           >
             {NAV_ITEMS.map((item) => (
               <Link

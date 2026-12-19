@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Search, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { isPassiveBic } from "@/lib/swift";
 import CopyButton from "./CopyButton";
 
 const PAGE_SIZE = 25;
@@ -21,6 +22,7 @@ export default function SwiftDirectoryTable({
           (item.bank_name || "").toLowerCase().includes(q) ||
           (item.swift_code || "").toLowerCase().includes(q) ||
           (item.city || "").toLowerCase().includes(q) ||
+          (item.address || "").toLowerCase().includes(q) ||
           (item.country || "").toLowerCase().includes(q)
       )
     : codes;
@@ -43,10 +45,10 @@ export default function SwiftDirectoryTable({
           <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            aria-label="Search bank name, SWIFT/BIC code, or city"
+            aria-label="Search bank name, SWIFT/BIC code, city, street, or postal code"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Search bank name, SWIFT code, or city..."
+            placeholder="Bank, SWIFT code, city, or postal code..."
             className="w-full bg-white border border-gray-300 rounded-sm pl-9 pr-8 py-2 text-sm focus:outline-none focus:border-slate-900"
           />
           {query && (
@@ -80,10 +82,7 @@ export default function SwiftDirectoryTable({
               )}
               <th className="py-3.5 px-4">SWIFT / BIC</th>
               <th className="py-3.5 px-4 hidden md:table-cell">
-                Routing / Local ID
-              </th>
-              <th className="py-3.5 px-4 hidden lg:table-cell">
-                Typical Wire Fee
+                Head Office Address
               </th>
               <th className="py-3.5 px-4 text-right">Action</th>
             </tr>
@@ -92,7 +91,7 @@ export default function SwiftDirectoryTable({
             {paginated.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={5}
                   className="py-8 px-4 text-center text-sm text-gray-600"
                 >
                   No matching bank or SWIFT code found for &ldquo;{query}&rdquo;.
@@ -131,12 +130,14 @@ export default function SwiftDirectoryTable({
                   )}
                   <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
                     {item.swift_code}
+                    {isPassiveBic(item.swift_code) && (
+                      <span className="block mt-0.5 font-sans text-[11px] font-medium text-amber-800">
+                        Not for direct wires
+                      </span>
+                    )}
                   </td>
-                  <td className="py-3.5 px-4 font-mono text-xs text-gray-600 hidden md:table-cell">
-                    {item.routing_number || "—"}
-                  </td>
-                  <td className="py-3.5 px-4 text-xs text-gray-600 hidden lg:table-cell">
-                    {item.wire_fee || "Varies by tier"}
+                  <td className="py-3.5 px-4 text-xs text-gray-600 hidden md:table-cell max-w-xs">
+                    {item.address || "—"}
                   </td>
                   <td className="py-3.5 px-4 text-right">
                     <div className="inline-flex items-center gap-2">

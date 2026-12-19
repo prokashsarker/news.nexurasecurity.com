@@ -1,4 +1,5 @@
 export const metadata = {
+  alternates: { canonical: "/privacy-policy" },
   title: "Privacy Policy",
   description:
     "Privacy policy, cookie usage, and Google AdSense advertising disclosures for Nexura Dispatch.",
@@ -45,6 +46,14 @@ export default function PrivacyPolicyPage() {
             Settings (adssettings.google.com) or aboutads.info.
           </li>
         </ul>
+
+        <h2>Analytics</h2>
+        <p>
+          We use Microsoft Clarity to understand how visitors use the site. It
+          records page views, clicks, scrolling and similar interactions, and
+          uses cookies to do so. Microsoft explains how it handles this data in
+          its privacy statement (privacy.microsoft.com).
+        </p>
 
         <h2>External Links</h2>
         <p>

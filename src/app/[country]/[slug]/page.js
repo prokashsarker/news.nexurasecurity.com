@@ -31,6 +31,7 @@ export async function generateMetadata({ params }) {
   return {
     title: post.title,
     description: post.summary,
+    alternates: { canonical: `/${post.country}/${post.slug}` },
     openGraph: {
       title: post.title,
       description: post.summary,
@@ -78,7 +79,7 @@ async function ArticleDetailContent({ params }) {
   const deskName = DESK_BYLINES[post.category] || "Nexura Research Desk";
   const [relatedRaw, allSwift] = await Promise.all([
     getPosts({ category: post.category, limit: 4 }),
-    getSwiftCodes({ limit: 250 }),
+    getSwiftCodes(),
   ]);
   const related = relatedRaw.filter((p) => p.slug !== post.slug).slice(0, 3);
   const matchedSwift = findMatchingSwiftForPost(post, allSwift);
@@ -94,6 +95,7 @@ async function ArticleDetailContent({ params }) {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: post.title,
+    mainEntityOfPage: `${siteUrl}/${post.country}/${post.slug}`,
     description: post.summary,
     image: [absoluteImageUrl],
     datePublished: post.created_at,
@@ -113,11 +115,30 @@ async function ArticleDetailContent({ params }) {
     },
   };
 
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: category.label,
+        item: `${siteUrl}/category/${post.category}`,
+      },
+      { "@type": "ListItem", position: 3, name: post.title },
+    ],
+  };
+
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
       {/* Breadcrumb */}
@@ -171,8 +192,11 @@ async function ArticleDetailContent({ params }) {
           <div className="my-6 border border-gray-200 rounded-sm overflow-hidden bg-slate-950">
             <img
               src={ogImagePath}
-              alt={post.title}
-              className="w-full aspect-[16/9] object-contain"
+              alt={`Illustration for ${category.label} coverage`}
+              width={1200}
+              height={675}
+              fetchPriority="high"
+              className="w-full h-auto"
             />
           </div>
 

@@ -18,6 +18,7 @@ export default async function sitemap() {
     "/ca",
     "/au",
     "/swift",
+    "/mortgage-calculator",
     "/about",
     "/contact",
     "/privacy-policy",

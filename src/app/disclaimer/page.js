@@ -1,4 +1,5 @@
 export const metadata = {
+  alternates: { canonical: "/disclaimer" },
   title: "Financial & Legal Disclaimer",
   description:
     "Important informational disclaimer for Nexura Dispatch articles, settlement summaries, and SWIFT wire codes.",

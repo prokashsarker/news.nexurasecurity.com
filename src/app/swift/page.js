@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { getSwiftCodes, getSwiftCountries } from "@/lib/data";
+import { toSwiftListItem } from "@/lib/swift";
 import { getCountryDisplayName } from "@/lib/seed-data";
 import SwiftDirectoryTable from "@/components/SwiftDirectoryTable";
 import AdSlot from "@/components/AdSlot";
+import SwiftDataNotice from "@/components/SwiftDataNotice";
 
 export const metadata = {
-  title: "SWIFT / BIC & Routing Code Directory (US, UK, Canada, Australia)",
+  alternates: { canonical: "/swift" },
+  title: "SWIFT / BIC Code Directory: Verified Bank Codes & Addresses",
   description:
-    "Verified SWIFT/BIC codes, ABA wire routing numbers, UK sort codes, and international transfer fees for major retail banks.",
+    "SWIFT/BIC codes checked against official records, with head office addresses for banks in the US, UK, Canada, Australia, Europe, and Asia.",
 };
 
 export default async function SwiftDirectoryPage() {
@@ -17,15 +20,7 @@ export default async function SwiftDirectoryPage() {
   ]);
 
   // Send the client table only the fields it renders
-  const codes = allCodes.map((item) => ({
-    slug: item.slug,
-    bank_name: item.bank_name,
-    swift_code: item.swift_code,
-    city: item.city,
-    country: item.country,
-    routing_number: item.routing_number,
-    wire_fee: item.wire_fee,
-  }));
+  const codes = allCodes.map(toSwiftListItem);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
@@ -37,8 +32,9 @@ export default async function SwiftDirectoryPage() {
           International SWIFT / BIC &amp; Wire Directory
         </h1>
         <p className="text-gray-600 text-sm sm:text-base mt-2 max-w-2xl">
-          Verify official SWIFT/BIC codes, domestic wire routing numbers, and
-          standard transfer fees before initiating cross-border payments.
+          Every code here matches an official legal entity record or the
+          bank&apos;s own website. Confirm the code with your bank before you
+          send money.
         </p>
       </div>
 
@@ -68,6 +64,7 @@ export default async function SwiftDirectoryPage() {
       <AdSlot className="mb-8" />
 
       <SwiftDirectoryTable codes={codes} showCountryColumn={true} />
+      <SwiftDataNotice />
     </main>
   );
 }
