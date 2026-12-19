@@ -83,6 +83,13 @@ export default function RootLayout({ children }) {
         <SiteHeader />
         <div className="flex-1">{children}</div>
         <SiteFooter />
+        <Script
+          id="google-adsense"
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8081953118731070"
+          crossOrigin="anonymous"
+          strategy="afterInteractive"
+        />
         <Script id="microsoft-clarity" strategy="afterInteractive">
           {`
             (function(c,l,a,r,i,t,y){

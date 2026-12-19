@@ -1,4 +1,25 @@
-export default function AdSlot({ label = "Advertisement", className = "" }) {
+"use client";
+
+import { useEffect, useRef } from "react";
+
+export default function AdSlot({
+  label = "Advertisement",
+  slot = "9317963993",
+  format = "auto",
+  className = "",
+}) {
+  const pushed = useRef(false);
+
+  useEffect(() => {
+    if (pushed.current) return;
+    pushed.current = true;
+    try {
+      (window.adsbygoogle = window.adsbygoogle || []).push({});
+    } catch {
+      // Ignore AdSense push errors (e.g., ad blockers)
+    }
+  }, []);
+
   return (
     <aside
       aria-label={label}
@@ -7,8 +28,15 @@ export default function AdSlot({ label = "Advertisement", className = "" }) {
       <p className="text-[10px] font-mono uppercase tracking-widest text-gray-600 mb-2">
         {label}
       </p>
-      <div className="min-h-[90px] flex items-center justify-center bg-gray-50 border border-dashed border-gray-200 text-xs text-gray-600">
-        AdSense Unit Slot
+      <div className="min-h-[90px] overflow-hidden">
+        <ins
+          className="adsbygoogle"
+          style={{ display: "block" }}
+          data-ad-client="ca-pub-8081953118731070"
+          data-ad-slot={slot}
+          data-ad-format={format}
+          data-full-width-responsive="true"
+        />
       </div>
     </aside>
   );
