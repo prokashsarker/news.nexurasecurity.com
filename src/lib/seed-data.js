@@ -119,7 +119,7 @@ const STOP_WORDS = new Set([
   "australia",
 ]);
 
-function extractEntityTokens(text) {
+export function extractEntityTokens(text) {
   return (text || "")
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
@@ -137,17 +137,14 @@ function isEntityBank(entity, bankName) {
 
 export function findMatchingSwiftForPost(post, swiftCodes = []) {
   if (post?.category !== "bank_alert") return [];
-  return swiftCodes
-    .filter(
-      (item) =>
-        !isPassiveBic(item.swift_code) &&
-        isEntityBank(post.bank_or_entity, item.bank_name)
-    )
-    .sort(
-      (a, b) =>
-        Number(b.country === post.country) - Number(a.country === post.country)
-    )
-    .slice(0, 3);
+  const matches = swiftCodes.filter(
+    (item) =>
+      !isPassiveBic(item.swift_code) &&
+      isEntityBank(post.bank_or_entity, item.bank_name)
+  );
+  // Similar names abroad are often other banks, so local matches win
+  const local = matches.filter((item) => item.country === post.country);
+  return (local.length > 0 ? local : matches).slice(0, 3);
 }
 
 export function findMatchingPostsForSwift(swift, posts = []) {

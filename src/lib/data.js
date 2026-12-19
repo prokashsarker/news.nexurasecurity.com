@@ -2,7 +2,12 @@ import { cacheLife } from "next/cache";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { isPassiveBic } from "./swift";
 import { toVerifiedRow } from "./swift-verified";
-import { SEED_POSTS, SEED_SWIFT_CODES } from "./seed-data";
+import {
+  SEED_POSTS,
+  SEED_SWIFT_CODES,
+  extractEntityTokens,
+  findMatchingSwiftForPost,
+} from "./seed-data";
 
 export async function getPosts({ category, country, limit = 30 } = {}) {
   "use cache";
@@ -71,32 +76,35 @@ export async function getPostBySlug(country, slug) {
   );
 }
 
-export async function getSwiftCodes({ country, limit = 5000 } = {}) {
+// Everything except guide_html, which only the detail page needs
+const SWIFT_LIST_COLUMNS =
+  "bank_name, swift_code, routing_number, country, city, address, slug, created_at";
+
+export async function getSwiftCodes({ country } = {}) {
   "use cache";
   cacheLife("days");
 
   if (isSupabaseConfigured && supabase) {
     try {
+      // Supabase returns at most 1000 rows per request
       const pageSize = 1000;
-      const all = [];
-      for (let from = 0; from < limit; from += pageSize) {
-        const to = Math.min(from + pageSize - 1, limit - 1);
+      const fetchPage = (page) => {
         let query = supabase
           .from("swift_codes")
-          .select("*")
+          .select(SWIFT_LIST_COLUMNS, { count: "exact" })
           .order("bank_name", { ascending: true })
           .order("slug", { ascending: true }) // stable order across pages
-          .range(from, to);
+          .range(page * pageSize, (page + 1) * pageSize - 1);
+        if (country) query = query.eq("country", country);
+        return query.throwOnError();
+      };
 
-        if (country) {
-          query = query.eq("country", country);
-        }
-
-        const { data, error } = await query;
-        if (error || !data || data.length === 0) break;
-        all.push(...data);
-        if (data.length < pageSize) break;
-      }
+      const first = await fetchPage(0);
+      const pageCount = Math.ceil(first.count / pageSize);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchPage(i + 1))
+      );
+      const all = [first, ...rest].flatMap((result) => result.data);
       if (all.length > 0) {
         // Codes that cannot receive wires go last
         const usableFirst = (a, b) =>
@@ -114,11 +122,30 @@ export async function getSwiftCodes({ country, limit = 5000 } = {}) {
   return SEED_SWIFT_CODES;
 }
 
+// Banks named in a story. Asks only for those, so that an article does not
+// have to load the whole directory.
+export async function getSwiftForPost(post) {
+  const words = extractEntityTokens(post.bank_or_entity);
+  if (post.category !== "bank_alert" || words.length === 0) return [];
+  return findMatchingSwiftForPost(post, await findSwiftByName(words));
+}
+
+async function findSwiftByName(words) {
+  "use cache";
+  cacheLife("days");
+
+  if (!isSupabaseConfigured || !supabase) return SEED_SWIFT_CODES;
+  let query = supabase.from("swift_codes").select(SWIFT_LIST_COLUMNS).limit(200);
+  for (const word of words) query = query.ilike("bank_name", `%${word}%`);
+  const { data } = await query;
+  return (data || []).map(toVerifiedRow).filter(Boolean);
+}
+
 export async function getSwiftCountries() {
   "use cache";
   cacheLife("days");
 
-  const codes = await getSwiftCodes({ limit: 5000 });
+  const codes = await getSwiftCodes();
   const counts = {};
   for (const item of codes) {
     const code = (item.country || "").toLowerCase();

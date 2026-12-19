@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ExternalLink, AlertTriangle } from "lucide-react";
-import { getPostBySlug, getPosts, getSwiftCodes } from "@/lib/data";
+import { getPostBySlug, getPosts, getSwiftForPost } from "@/lib/data";
 import {
   CATEGORIES,
   COUNTRIES,
-  findMatchingSwiftForPost,
   getPostOgImageUrl,
 } from "@/lib/seed-data";
 import { DESK_BYLINES, formatDispatchDate } from "@/components/ArticleCard";
@@ -62,12 +61,11 @@ async function ArticleDetailContent({ params }) {
   const category = CATEGORIES[post.category] || CATEGORIES.bank_alert;
   const countryInfo = COUNTRIES[post.country] || COUNTRIES.global;
   const deskName = DESK_BYLINES[post.category] || "Nexura Research Desk";
-  const [relatedRaw, allSwift] = await Promise.all([
+  const [relatedRaw, matchedSwift] = await Promise.all([
     getPosts({ category: post.category, limit: 4 }),
-    getSwiftCodes(),
+    getSwiftForPost(post),
   ]);
   const related = relatedRaw.filter((p) => p.slug !== post.slug).slice(0, 3);
-  const matchedSwift = findMatchingSwiftForPost(post, allSwift);
 
   const takeaways = Array.isArray(post.key_takeaways) ? post.key_takeaways : [];
 

@@ -7,7 +7,7 @@ export default async function sitemap() {
 
   const [posts, swiftCodes, swiftCountries] = await Promise.all([
     getPosts({ limit: 500 }),
-    getSwiftCodes({ limit: 5000 }),
+    getSwiftCodes(),
     getSwiftCountries(),
   ]);
 

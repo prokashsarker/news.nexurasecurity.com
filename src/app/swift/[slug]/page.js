@@ -13,8 +13,8 @@ import AdSlot from "@/components/AdSlot";
 import SwiftDataNotice from "@/components/SwiftDataNotice";
 
 export async function generateStaticParams() {
-  const codes = await getSwiftCodes({ limit: 100 });
-  return codes.map((item) => ({ slug: item.slug }));
+  const codes = await getSwiftCodes();
+  return codes.slice(0, 100).map((item) => ({ slug: item.slug }));
 }
 
 export async function generateMetadata({ params }) {
