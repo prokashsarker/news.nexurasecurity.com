@@ -123,6 +123,11 @@ async function main() {
     setTimeout(() => process.exit(0), 5_000);
   }, 5_000).unref();
 
+  // The database login, shared with nexurasecurity.com ("npm run db:password" there).
+  process.loadEnvFile(path.join(__dirname, "..", "db.env"));
+  // Without a database the pages must fail and keep their last version, not show samples.
+  process.env.DATA_SNAPSHOT = "required";
+  process.env.SWIFT_VERIFIED_FILE = path.join(__dirname, "swift-verified.json");
   process.env.NODE_ENV = "production";
   // Shell environments set HOSTNAME to the server's name, which Next.js would try to bind to.
   process.env.HOSTNAME = "127.0.0.1";

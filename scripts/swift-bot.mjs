@@ -13,8 +13,8 @@
  *   ... --dry-run --countries=BD,JP   (preview other countries)
  *   ... --limit=500                   (one-off batch instead of the daily cap)
  */
-import { createClient } from "@supabase/supabase-js";
 import slugify from "slugify";
+import { getDb } from "../src/lib/db.js";
 import { isPassiveBic, isValidBic } from "../src/lib/swift.js";
 import { toVerifiedRow } from "../src/lib/swift-verified.js";
 import {
@@ -94,12 +94,7 @@ const BANK_WORD =
 const NOT_A_BANK =
   /\bi\.\s?l\.|\b(liquidation|bank holding|rotary|pension|fund|funds|fonds|leasing|insurance|versicherung|foundation|stiftung|food bank|blood bank|securities|capital management)\b/i;
 
-const { NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-if (!NEXT_PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-  process.exit(1);
-}
-const supabase = createClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+const sql = getDb();
 
 // --- Duplicates -------------------------------------------------------------
 
@@ -120,27 +115,18 @@ function nameKey(name, country) {
   return `${country}:${[...new Set(words)].sort().join(" ")}`;
 }
 
-// Supabase returns at most 1000 rows per request, so this reads page by page
 async function loadDirectory() {
   const codes = new Set();
   const names = new Set();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("swift_codes")
-      .select("swift_code, bank_name, country, created_at")
-      .order("id")
-      .range(from, from + 999);
-    if (error) throw new Error(`Could not read the directory: ${error.message}`);
-    for (const row of data) {
-      codes.add(headOfficeCode(row.swift_code));
-      // A bank listed only under an unusable code may still get its real one
-      const shown = toVerifiedRow(row);
-      if (shown && !isPassiveBic(row.swift_code)) {
-        names.add(nameKey(shown.bank_name, row.country));
-      }
+  for (const row of await sql`SELECT swift_code, bank_name, country, created_at FROM swift_codes`) {
+    codes.add(headOfficeCode(row.swift_code));
+    // A bank listed only under an unusable code may still get its real one
+    const shown = toVerifiedRow(row);
+    if (shown && !isPassiveBic(row.swift_code)) {
+      names.add(nameKey(shown.bank_name, row.country));
     }
-    if (data.length < 1000) return { codes, names };
   }
+  return { codes, names };
 }
 
 // --- GLEIF ------------------------------------------------------------------
@@ -217,11 +203,9 @@ function toRow({ bic, entity }, iso, directory) {
 async function countAddedToday() {
   const startOfDay = new Date();
   startOfDay.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await supabase
-    .from("swift_codes")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", startOfDay.toISOString());
-  if (error) throw new Error(`Could not count today's codes: ${error.message}`);
+  const [{ count }] = await sql`
+    SELECT COUNT(*)::int AS count FROM swift_codes WHERE created_at >= ${startOfDay}
+  `;
   return count;
 }
 
@@ -247,10 +231,7 @@ async function main() {
       if (skip) console.log(`  Skipped ${skip}`);
       if (!row) continue;
 
-      if (!dryRun) {
-        const { error } = await supabase.from("swift_codes").insert(row);
-        if (error) throw new Error(`${row.swift_code}: ${error.message}`);
-      }
+      if (!dryRun) await sql`INSERT INTO swift_codes ${sql(row)}`;
       directory.codes.add(row.swift_code);
       directory.names.add(key);
       added++;
@@ -264,7 +245,9 @@ async function main() {
   console.log(`${dryRun ? "Would add" : "Added"} ${added} banks.`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => sql.end());

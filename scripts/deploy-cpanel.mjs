@@ -2,17 +2,20 @@
 // The FTP login (FTP_USER, FTP_PASSWORD) is read from .env.deploy here or in ../nexura-security-web,
 // because both sites use the same FTP account. --build-only stops before the upload.
 //
-// npm run deploy:bot-keys uploads only the keys the bots need, from .env.local to bot.env. That file
-// is outside the web root. Run it once, and again whenever a key changes.
+// The pages are built from a copy of the database that the server writes every hour (deploy/db.sh in
+// nexura-security-web), because the database itself is reachable only on the server.
+//
+// npm run deploy:bot-keys uploads the key the article bot needs, from .env.local to bot.env. That file
+// is outside the web root. Run it once, and again whenever the key changes.
 import { execFileSync, execSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const FTP_HOST = "ultra.whitecyber.net"; // The name on the server's certificate.
 const REMOTE = "news"; // Inside nexurasecurity-app, the FTP account's folder.
 const DOMAIN = "news.nexurasecurity.com";
-const BOT_KEYS = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GEMINI_API_KEY"];
+const BOT_KEYS = ["GEMINI_API_KEY"];
 const root = path.resolve(import.meta.dirname, "..");
 const work = path.join(root, ".next", "deploy");
 const pkg = path.join(work, "package");
@@ -83,7 +86,18 @@ if (process.argv.includes("--bot-keys")) {
 const buildOnly = process.argv.includes("--build-only");
 const login = buildOnly ? null : readLogin();
 
-execSync("npm run build", { cwd: root, stdio: "inherit" });
+if (login) {
+  const data = path.join(root, "data");
+  mkdirSync(data, { recursive: true });
+  for (const name of ["posts.jsonl", "swift_codes.jsonl"]) {
+    const file = path.join(data, name);
+    const result = ftp(login, `../snapshot/${name}`, ["path-as-is", `output = ${quote(`${file}.new`)}`]);
+    if (result.status !== 0) fail(`could not download ${name}: ${result.stderr.trim()}`);
+    renameSync(`${file}.new`, file);
+  }
+}
+
+execSync("npm run build", { cwd: root, stdio: "inherit", env: { ...process.env, DATA_SNAPSHOT: "required" } });
 rmSync(work, { recursive: true, force: true });
 // Links are copied as real folders, because Windows may not create links.
 cpSync(path.join(root, ".next", "standalone"), pkg, { recursive: true, dereference: true });
@@ -107,11 +121,11 @@ cpSync(path.join(linux, "node_modules", "@img"), images, { recursive: true });
 
 // The bots, with only the packages they use. Cron runs them from nexurasecurity-app/news/bot.
 const bot = path.join(pkg, "bot");
-const used = ["@google/generative-ai", "@supabase/supabase-js", "rss-parser", "slugify"];
+const used = ["@google/generative-ai", "postgres", "rss-parser", "slugify"];
 mkdirSync(path.join(bot, "src", "lib"), { recursive: true });
-for (const name of ["bot.mjs", "swift-bot.mjs", "gleif.mjs"]) cpSync(path.join(root, "scripts", name), path.join(bot, "scripts", name));
-for (const name of ["swift.js", "swift-verified.js", "swift-verified.json"]) cpSync(path.join(root, "src/lib", name), path.join(bot, "src/lib", name));
-writeFileSync(path.join(bot, "package.json"), JSON.stringify({ private: true, dependencies: Object.fromEntries(used.map((name) => [name, version(name)])) }, null, 2));
+for (const name of ["bot.mjs", "swift-bot.mjs", "swift-recheck.mjs", "gleif.mjs"]) cpSync(path.join(root, "scripts", name), path.join(bot, "scripts", name));
+for (const name of ["db.js", "swift.js", "swift-verified.js", "swift-verified.json"]) cpSync(path.join(root, "src/lib", name), path.join(bot, "src/lib", name));
+writeFileSync(path.join(bot, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: Object.fromEntries(used.map((name) => [name, version(name)])) }, null, 2));
 execSync("npm install --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: bot, stdio: "ignore" });
 
 writeFileSync(path.join(pkg, "public", "release.txt"), `${release}\n`);

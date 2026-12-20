@@ -1,41 +1,28 @@
 /**
  * Checks every stored SWIFT code against GLEIF and writes the ones that still
- * match, with their official address, to src/lib/swift-verified.json. The site
- * shows only those (plus codes the daily bot confirmed since). Nothing in the
- * database is changed.
+ * match, with their official address, to SWIFT_VERIFIED_FILE, which the site
+ * prefers over src/lib/swift-verified.json when it is newer. The site shows
+ * only those codes (plus codes the daily bot confirmed since). Nothing in the
+ * database is changed. Runs monthly as a cron job on the hosting.
  *
- *   node --env-file=.env.local scripts/swift-recheck.mjs [--report]
+ *   node scripts/swift-recheck.mjs [--report]
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { createClient } from "@supabase/supabase-js";
+import { renameSync, writeFileSync } from "node:fs";
+import { getDb } from "../src/lib/db.js";
 import { isValidBic } from "../src/lib/swift.js";
+import { verified } from "../src/lib/swift-verified.js";
 import { fetchPage, headOfficeCode, pickAddress, pickName, tidyCase } from "./gleif.mjs";
 
-const FILE = new URL("../src/lib/swift-verified.json", import.meta.url);
+const FILE = process.env.SWIFT_VERIFIED_FILE;
 const BATCH = 50;
 
-const { NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-if (!NEXT_PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+if (!FILE) {
+  console.error("Missing SWIFT_VERIFIED_FILE");
   process.exit(1);
 }
-const supabase = createClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+const sql = getDb();
 
 const bic11 = (code) => (code.length === 8 ? `${code}XXX` : code);
-
-async function loadRows() {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("swift_codes")
-      .select("bank_name, swift_code, country")
-      .order("id")
-      .range(from, from + 999);
-    if (error) throw new Error(`Could not read the directory: ${error.message}`);
-    rows.push(...data);
-    if (data.length < 1000) return rows;
-  }
-}
 
 async function loadEntities(codes) {
   const entities = new Map();
@@ -106,7 +93,7 @@ function matchesName(bankName, names) {
 
 async function main() {
   const checkedAt = new Date().toISOString();
-  const rows = (await loadRows()).filter((r) => isValidBic(r.swift_code, r.country));
+  const rows = (await sql`SELECT bank_name, swift_code, country FROM swift_codes ORDER BY id`).filter((r) => isValidBic(r.swift_code, r.country));
   const entities = await loadEntities([...new Set(rows.map((r) => bic11(r.swift_code)))]);
 
   const codes = {};
@@ -144,19 +131,17 @@ async function main() {
   }
 
   // A sudden drop means GLEIF had a problem, not that hundreds of codes died
-  let previous = 0;
-  try {
-    previous = Object.keys(JSON.parse(readFileSync(FILE, "utf8")).codes).length;
-  } catch {
-    // First run
-  }
+  const previous = Object.keys(verified.codes).length;
   if (total === 0 || total < previous * 0.8) {
     throw new Error(`Only ${total} verified, was ${previous}. List not changed.`);
   }
-  writeFileSync(FILE, `${JSON.stringify({ checkedAt, codes }, null, 1)}\n`);
+  writeFileSync(`${FILE}.new`, `${JSON.stringify({ checkedAt, codes }, null, 1)}\n`);
+  renameSync(`${FILE}.new`, FILE);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(() => sql.end());

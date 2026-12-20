@@ -1,4 +1,19 @@
-import verified from "./swift-verified.json" with { type: "json" };
+import { readFileSync } from "node:fs";
+import bundled from "./swift-verified.json" with { type: "json" };
+
+// The monthly recheck on the hosting writes a newer list than the one in the build
+function readNewest() {
+  const file = process.env.SWIFT_VERIFIED_FILE;
+  if (!file) return bundled;
+  try {
+    const list = JSON.parse(readFileSync(/* turbopackIgnore: true */ file, "utf8"));
+    return list.checkedAt > bundled.checkedAt ? list : bundled;
+  } catch {
+    return bundled; // No recheck has run yet
+  }
+}
+
+export const verified = readNewest();
 
 // Widely used codes that GLEIF does not list, read on the bank's own website.
 // Add a code here only together with the page that shows it.

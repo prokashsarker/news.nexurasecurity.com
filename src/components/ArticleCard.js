@@ -17,6 +17,7 @@ export function formatDispatchDate(dateStr) {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "UTC",
     }).format(new Date(dateStr));
   } catch {
     return "";

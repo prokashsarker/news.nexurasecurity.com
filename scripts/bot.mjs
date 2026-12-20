@@ -1,16 +1,12 @@
 import Parser from "rss-parser";
-import { createClient } from "@supabase/supabase-js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import slugify from "slugify";
+import { getDb } from "../src/lib/db.js";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY || !GEMINI_API_KEY) {
-  console.error(
-    "Missing required environment variables: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or GEMINI_API_KEY"
-  );
+if (!process.env.NEWS_DATABASE_URL || !GEMINI_API_KEY) {
+  console.error("Missing required environment variables: NEWS_DATABASE_URL or GEMINI_API_KEY");
   process.exit(1);
 }
 
@@ -19,7 +15,7 @@ const HTTP_HEADERS = {
 };
 const parser = new Parser({ timeout: 15000, headers: HTTP_HEADERS });
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+const sql = getDb();
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 const MAX_POSTS_PER_RUN = 3;
@@ -327,14 +323,9 @@ async function runBot() {
   // Check how many posts were already published today (UTC) so backup cron runs never exceed 3/day
   const startOfUtcDay = new Date();
   startOfUtcDay.setUTCHours(0, 0, 0, 0);
-  const { count: todayCount, error: countError } = await supabase
-    .from("posts")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", startOfUtcDay.toISOString());
-
-  if (countError) {
-    throw new Error(`Could not count today's posts: ${countError.message}`);
-  }
+  const [{ count: todayCount }] = await sql`
+    SELECT COUNT(*)::int AS count FROM posts WHERE created_at >= ${startOfUtcDay}
+  `;
 
   const runLimit = extraCount > 0 ? todayCount + extraCount : MAX_POSTS_PER_RUN;
 
@@ -372,13 +363,7 @@ async function runBot() {
 
       for (const { item, date } of candidates) {
         // Check if already published
-        const { data: existing, error: lookupError } = await supabase
-          .from("posts")
-          .select("id")
-          .eq("source_url", item.link)
-          .limit(1);
-
-        if (lookupError) throw lookupError;
+        const existing = await sql`SELECT id FROM posts WHERE source_url = ${item.link} LIMIT 1`;
         if (existing.length > 0) continue;
 
         let article;
@@ -424,24 +409,24 @@ async function runBot() {
           .split(/\s+/).length;
         const readTime = `${Math.max(2, Math.round(wordCount / 180))} min read`;
 
-        const { error } = await supabase.from("posts").insert({
+        const row = {
           title: article.title,
           slug: uniqueSlug,
           category,
           country: source.country,
           bank_or_entity: article.bank_or_entity || source.label,
           summary: article.summary,
-          key_takeaways: Array.isArray(article.key_takeaways)
-            ? article.key_takeaways
-            : [],
+          key_takeaways: sql.json(Array.isArray(article.key_takeaways) ? article.key_takeaways : []),
           content_html: article.content_html,
           source_url: item.link,
           source_name: article.source_name || source.label,
           image_url: CATEGORY_IMAGES[category],
           read_time: readTime,
-        });
+        };
 
-        if (error) {
+        try {
+          await sql`INSERT INTO posts ${sql(row)}`;
+        } catch (error) {
           errorCount++;
           console.error(`Insert error for ${uniqueSlug}:`, error.message);
           continue;

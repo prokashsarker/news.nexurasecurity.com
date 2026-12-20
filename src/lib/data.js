@@ -1,125 +1,80 @@
 import { cacheLife } from "next/cache";
-import { supabase, isSupabaseConfigured } from "./supabase";
+import { getDb } from "./db";
+import { extractEntityTokens, findMatchingSwiftForPost } from "./seed-data";
+import { snapshotPosts, snapshotSwiftCodes } from "./snapshot";
 import { isPassiveBic } from "./swift";
 import { toVerifiedRow } from "./swift-verified";
-import {
-  SEED_POSTS,
-  SEED_SWIFT_CODES,
-  extractEntityTokens,
-  findMatchingSwiftForPost,
-} from "./seed-data";
+
+// On the hosting the pages read the database. While building there is none, and they read the copy
+// of it described in snapshot.js. A database error is not caught, because then the last good cached
+// page stays in place.
+const hasDatabase = () => Boolean(process.env.NEWS_DATABASE_URL);
 
 export async function getPosts({ category, country, limit = 30 } = {}) {
   "use cache";
   cacheLife("minutes");
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      let query = supabase
-        .from("posts")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(limit);
-
-      if (category) {
-        query = query.eq("category", category);
-      }
-      if (country) {
-        query = query.eq("country", country);
-      }
-
-      const { data, error } = await query;
-      if (!error && data && data.length > 0) {
-        return data;
-      }
-      if (!error) return [];
-    } catch {
-      // Fall through to the error below
-    }
-    // Throwing keeps the last good cached page; sample stories must never be
-    // served as news.
-    throw new Error("Could not load posts");
+  if (hasDatabase()) {
+    const sql = getDb();
+    const rows = await sql`
+      SELECT * FROM posts
+      WHERE ${category ? sql`category = ${category}` : sql`TRUE`}
+        AND ${country ? sql`country = ${country}` : sql`TRUE`}
+      ORDER BY created_at DESC LIMIT ${limit}
+    `;
+    return [...rows];
   }
 
-  let filtered = [...SEED_POSTS];
-  if (category) {
-    filtered = filtered.filter((p) => p.category === category);
-  }
-  if (country) {
-    filtered = filtered.filter((p) => p.country === country);
-  }
-  return filtered.slice(0, limit);
+  return snapshotPosts()
+    .filter((p) => (!category || p.category === category) && (!country || p.country === country))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, limit);
 }
 
 export async function getPostBySlug(country, slug) {
   "use cache";
   cacheLife("hours");
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("posts")
-        .select("*")
-        .eq("country", country)
-        .eq("slug", slug)
-        .maybeSingle();
-
-      if (!error) return data;
-    } catch {
-      // Fall through to the error below
-    }
-    throw new Error("Could not load post");
+  if (hasDatabase()) {
+    const [post] = await getDb()`SELECT * FROM posts WHERE country = ${country} AND slug = ${slug}`;
+    return post || null;
   }
-
-  return (
-    SEED_POSTS.find((p) => p.country === country && p.slug === slug) || null
-  );
+  return snapshotPosts().find((p) => p.country === country && p.slug === slug) || null;
 }
 
 // Everything except guide_html, which only the detail page needs
-const SWIFT_LIST_COLUMNS =
-  "bank_name, swift_code, routing_number, country, city, address, slug, created_at";
+const SWIFT_LIST_COLUMNS = [
+  "bank_name", "swift_code", "routing_number", "country", "city", "address", "slug", "created_at",
+];
+
+const listRow = (row) =>
+  Object.fromEntries(SWIFT_LIST_COLUMNS.map((column) => [column, row[column] ?? null]));
 
 export async function getSwiftCodes({ country } = {}) {
   "use cache";
   cacheLife("days");
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      // Supabase returns at most 1000 rows per request
-      const pageSize = 1000;
-      const fetchPage = (page) => {
-        let query = supabase
-          .from("swift_codes")
-          .select(SWIFT_LIST_COLUMNS, { count: "exact" })
-          .order("bank_name", { ascending: true })
-          .order("slug", { ascending: true }) // stable order across pages
-          .range(page * pageSize, (page + 1) * pageSize - 1);
-        if (country) query = query.eq("country", country);
-        return query.throwOnError();
-      };
-
-      const first = await fetchPage(0);
-      const pageCount = Math.ceil(first.count / pageSize);
-      const rest = await Promise.all(
-        Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchPage(i + 1))
-      );
-      const all = [first, ...rest].flatMap((result) => result.data);
-      if (all.length > 0) {
-        // Codes that cannot receive wires go last
-        const usableFirst = (a, b) =>
-          Number(isPassiveBic(a.swift_code)) - Number(isPassiveBic(b.swift_code));
-        return all.map(toVerifiedRow).filter(Boolean).sort(usableFirst);
-      }
-    } catch {
-      // Fallback to seed SWIFT directory
-    }
+  let rows;
+  if (hasDatabase()) {
+    const sql = getDb();
+    rows = await sql`
+      SELECT ${sql(SWIFT_LIST_COLUMNS)} FROM swift_codes
+      WHERE ${country ? sql`country = ${country}` : sql`TRUE`}
+    `;
+  } else {
+    rows = snapshotSwiftCodes().filter((s) => !country || s.country === country).map(listRow);
   }
-
-  if (country) {
-    return SEED_SWIFT_CODES.filter((s) => s.country === country);
-  }
-  return SEED_SWIFT_CODES;
+  // By name, and codes that cannot receive wires go last
+  const order = new Intl.Collator("en").compare;
+  return rows
+    .map(toVerifiedRow)
+    .filter(Boolean)
+    .sort(
+      (a, b) =>
+        Number(isPassiveBic(a.swift_code)) - Number(isPassiveBic(b.swift_code)) ||
+        order(a.bank_name, b.bank_name) ||
+        order(a.slug, b.slug)
+    );
 }
 
 // Banks named in a story. Asks only for those, so that an article does not
@@ -134,11 +89,21 @@ async function findSwiftByName(words) {
   "use cache";
   cacheLife("days");
 
-  if (!isSupabaseConfigured || !supabase) return SEED_SWIFT_CODES;
-  let query = supabase.from("swift_codes").select(SWIFT_LIST_COLUMNS).limit(200);
-  for (const word of words) query = query.ilike("bank_name", `%${word}%`);
-  const { data } = await query;
-  return (data || []).map(toVerifiedRow).filter(Boolean);
+  let rows;
+  if (hasDatabase()) {
+    const sql = getDb();
+    const patterns = words.map((word) => `%${word}%`);
+    rows = await sql`
+      SELECT ${sql(SWIFT_LIST_COLUMNS)} FROM swift_codes
+      WHERE bank_name ILIKE ALL(${patterns}) ORDER BY id LIMIT 200
+    `;
+  } else {
+    rows = snapshotSwiftCodes()
+      .filter((s) => words.every((word) => s.bank_name.toLowerCase().includes(word.toLowerCase())))
+      .slice(0, 200)
+      .map(listRow);
+  }
+  return rows.map(toVerifiedRow).filter(Boolean);
 }
 
 export async function getSwiftCountries() {
@@ -161,21 +126,8 @@ export async function getSwiftBySlug(slug) {
   "use cache";
   cacheLife("hours");
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("swift_codes")
-        .select("*")
-        .eq("slug", slug)
-        .single();
-
-      if (!error && data) {
-        return toVerifiedRow(data);
-      }
-    } catch {
-      // Fallback to seed
-    }
-  }
-
-  return SEED_SWIFT_CODES.find((s) => s.slug === slug) || null;
+  const [row] = hasDatabase()
+    ? await getDb()`SELECT * FROM swift_codes WHERE slug = ${slug}`
+    : snapshotSwiftCodes().filter((s) => s.slug === slug);
+  return row ? toVerifiedRow(row) : null;
 }
