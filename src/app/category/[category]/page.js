@@ -1,6 +1,6 @@
 import { buildMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
-import { getPosts } from "@/lib/data";
+import { getFilledCategories, getPosts } from "@/lib/data";
 import { CATEGORIES } from "@/lib/seed-data";
 import ArticleCard from "@/components/ArticleCard";
 import AdSlot from "@/components/AdSlot";
@@ -13,12 +13,16 @@ export async function generateMetadata({ params }) {
   const { category } = await params;
   const cat = CATEGORIES[category];
   if (!cat) return {};
-  return buildMetadata({
+  const filled = await getFilledCategories();
+  const metadata = buildMetadata({
     title: `${cat.label} — News & Advisories`,
     description: cat.description,
     path: `/category/${category}`,
     cover: { slug: category, category, bank_or_entity: cat.label },
   });
+  return filled.includes(category)
+    ? metadata
+    : { ...metadata, robots: { index: false, follow: true } };
 }
 
 export default async function CategoryPage({ params }) {
@@ -44,7 +48,7 @@ export default async function CategoryPage({ params }) {
         </p>
       </div>
 
-      <AdSlot className="mb-8" />
+      {posts.length > 0 && <AdSlot className="mb-8" />}
 
       {posts.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-sm p-8 text-center text-sm text-gray-600">

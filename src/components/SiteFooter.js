@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { getFilledCategories } from "@/lib/data";
 
-export default function SiteFooter() {
+export default async function SiteFooter() {
+  const filled = await getFilledCategories();
   return (
     <footer className="bg-slate-950 text-slate-300 border-t border-slate-800 mt-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -41,11 +43,13 @@ export default function SiteFooter() {
                 Class-Action Settlements
               </Link>
             </li>
-            <li>
-              <Link href="/category/insurance" className="hover:text-white transition-colors">
-                Insurance Market
-              </Link>
-            </li>
+            {filled.includes("insurance") && (
+              <li>
+                <Link href="/category/insurance" className="hover:text-white transition-colors">
+                  Insurance Market
+                </Link>
+              </li>
+            )}
             <li>
               <Link href="/swift" className="hover:text-white transition-colors">
                 SWIFT / BIC Directory

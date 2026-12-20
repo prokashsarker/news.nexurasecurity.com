@@ -31,6 +31,19 @@ export async function getPosts({ category, country, limit = 30 } = {}) {
     .slice(0, limit);
 }
 
+// Categories with at least one article. An empty one stays out of the menus and
+// the sitemap, because a page without content must not carry ads.
+export async function getFilledCategories() {
+  "use cache";
+  cacheLife("hours");
+
+  if (hasDatabase()) {
+    const rows = await getDb()`SELECT DISTINCT category FROM posts`;
+    return rows.map((row) => row.category);
+  }
+  return [...new Set(snapshotPosts().map((p) => p.category))];
+}
+
 export async function getPostBySlug(country, slug) {
   "use cache";
   cacheLife("hours");

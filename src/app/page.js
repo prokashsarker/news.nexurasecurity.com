@@ -1,6 +1,6 @@
 import { buildMetadata } from "@/lib/seo";
 import Link from "next/link";
-import { getPosts } from "@/lib/data";
+import { getFilledCategories, getPosts } from "@/lib/data";
 import { CATEGORIES, SEED_SWIFT_CODES } from "@/lib/seed-data";
 import { toSwiftListItem } from "@/lib/swift";
 import ArticleCard from "@/components/ArticleCard";
@@ -16,7 +16,10 @@ export const metadata = buildMetadata({
 });
 
 export default async function HomePage() {
-  const posts = await getPosts({ limit: 15 });
+  const [posts, filled] = await Promise.all([
+    getPosts({ limit: 15 }),
+    getFilledCategories(),
+  ]);
   const popularCodes = SEED_SWIFT_CODES.slice(0, 5).map(toSwiftListItem);
 
   const leadStory = posts[0];
@@ -78,7 +81,7 @@ export default async function HomePage() {
               Coverage Desks
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {Object.values(CATEGORIES).map((cat) => (
+              {Object.values(CATEGORIES).filter((cat) => filled.includes(cat.id)).map((cat) => (
                 <Link
                   key={cat.id}
                   href={`/category/${cat.id}`}

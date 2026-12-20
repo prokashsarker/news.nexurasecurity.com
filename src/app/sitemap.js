@@ -1,13 +1,13 @@
-import { getPosts, getSwiftCountries } from "@/lib/data";
-import { CATEGORIES } from "@/lib/seed-data";
+import { getFilledCategories, getPosts, getSwiftCountries } from "@/lib/data";
 
 export default async function sitemap() {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL || "https://news.nexurasecurity.com";
 
-  const [posts, swiftCountries] = await Promise.all([
+  const [posts, swiftCountries, filled] = await Promise.all([
     getPosts({ limit: 500 }),
     getSwiftCountries(),
+    getFilledCategories(),
   ]);
 
   const staticRoutes = [
@@ -22,7 +22,7 @@ export default async function sitemap() {
     "/contact",
     "/privacy-policy",
     "/disclaimer",
-    ...Object.keys(CATEGORIES).map((c) => `/category/${c}`),
+    ...filled.map((c) => `/category/${c}`),
     ...swiftCountries.map((c) => `/swift/country/${c.code}`),
   ].map((route) => ({
     url: `${baseUrl}${route}`,

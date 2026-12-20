@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getFilledCategories } from "@/lib/data";
 import MobileNavDrawer from "./MobileNavDrawer";
 
 const NAV_ITEMS = [
@@ -20,7 +21,12 @@ const REGION_LINKS = [
   { href: "/au", label: "Australia" },
 ];
 
-export default function SiteHeader() {
+export default async function SiteHeader() {
+  const filled = await getFilledCategories();
+  const navItems = NAV_ITEMS.filter(
+    ({ href }) =>
+      !href.startsWith("/category/") || filled.includes(href.split("/")[2])
+  );
   return (
     <header className="bg-white border-b border-gray-200 sticky top-0 z-40 md:static">
       {/* Desktop Top Utility Bar */}
@@ -79,7 +85,7 @@ export default function SiteHeader() {
         </div>
 
         {/* Mobile Side Menu Button & Drawer */}
-        <MobileNavDrawer navItems={NAV_ITEMS} regionLinks={REGION_LINKS} />
+        <MobileNavDrawer navItems={navItems} regionLinks={REGION_LINKS} />
       </div>
 
       {/* Desktop Primary Category Navigation */}
@@ -89,7 +95,7 @@ export default function SiteHeader() {
             aria-label="Primary Categories"
             className="flex items-center gap-5 py-3 overflow-x-auto text-sm font-medium text-gray-700"
           >
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
