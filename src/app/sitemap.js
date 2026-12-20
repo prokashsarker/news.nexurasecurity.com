@@ -1,13 +1,12 @@
-import { getPosts, getSwiftCodes, getSwiftCountries } from "@/lib/data";
+import { getPosts, getSwiftCountries } from "@/lib/data";
 import { CATEGORIES } from "@/lib/seed-data";
 
 export default async function sitemap() {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL || "https://news.nexurasecurity.com";
 
-  const [posts, swiftCodes, swiftCountries] = await Promise.all([
+  const [posts, swiftCountries] = await Promise.all([
     getPosts({ limit: 500 }),
-    getSwiftCodes(),
     getSwiftCountries(),
   ]);
 
@@ -38,12 +37,6 @@ export default async function sitemap() {
     priority: 0.85,
   }));
 
-  const swiftRoutes = swiftCodes.map((item) => ({
-    url: `${baseUrl}/swift/${item.slug}`,
-    lastModified: new Date(item.created_at || Date.now()),
-    changeFrequency: "monthly",
-    priority: 0.8,
-  }));
-
-  return [...staticRoutes, ...postRoutes, ...swiftRoutes];
+  // The pages of single SWIFT codes are noindex (next.config.mjs), so they are not listed
+  return [...staticRoutes, ...postRoutes];
 }

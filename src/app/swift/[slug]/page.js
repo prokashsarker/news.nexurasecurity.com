@@ -23,7 +23,7 @@ export async function generateMetadata({ params }) {
   if (!data) return {};
   const passive = isPassiveBic(data.swift_code);
   const city = formatCityName(data.city);
-  return buildMetadata({
+  const metadata = buildMetadata({
     title: passive
       ? `${data.bank_name} BIC Code (${data.swift_code})`
       : `${data.bank_name} SWIFT Code (${data.swift_code}) & Wire Guide`,
@@ -33,6 +33,8 @@ export async function generateMetadata({ params }) {
     path: `/swift/${data.slug}`,
     cover: { slug: data.slug, bank_or_entity: data.bank_name },
   });
+  // Out of search until AdSense approves the site; next.config.mjs sends the same as a header
+  return { ...metadata, robots: { index: false, follow: true } };
 }
 
 function buildDynamicGuideHtml(data, countryName) {
