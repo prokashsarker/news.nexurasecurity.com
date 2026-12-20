@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS posts (
   source_name TEXT DEFAULT 'Official Notice',
   image_url TEXT DEFAULT '/images/bank-alert.png',
   read_time TEXT DEFAULT '4 min read',
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ -- set when a published article is corrected or rewritten
 );
 
 CREATE TABLE IF NOT EXISTS swift_codes (

@@ -59,6 +59,18 @@ body {
   margin-bottom: 1.25rem;
 }
 
+.editorial-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.editorial-prose a {
+  color: #115e59;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .editorial-prose li {
   margin-bottom: 0.5rem;
 }

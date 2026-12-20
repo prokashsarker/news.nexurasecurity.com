@@ -1,7 +1,16 @@
 import Parser from "rss-parser";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import slugify from "slugify";
 import { getDb } from "../src/lib/db.js";
+import {
+  HTTP_HEADERS,
+  MIN_ARTICLE_WORDS,
+  collectSources,
+  fetchHtml,
+  htmlToText,
+  mainHtml,
+  rankStories,
+  writeArticle,
+} from "./article-writer.mjs";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -10,21 +19,17 @@ if (!process.env.NEWS_DATABASE_URL || !GEMINI_API_KEY) {
   process.exit(1);
 }
 
-const HTTP_HEADERS = {
-  "User-Agent": "NexuraDispatchBot/1.0 (+https://news.nexurasecurity.com)",
-};
 const parser = new Parser({ timeout: 15000, headers: HTTP_HEADERS });
 
 const sql = getDb();
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
-const MAX_POSTS_PER_RUN = 3;
+// One article a day, written from several sources, instead of several short ones
+const MAX_POSTS_PER_DAY = 1;
 const MAX_AGE_DAYS = 3;
 const CANDIDATES_PER_SOURCE = 4;
 // Below this the source is only a headline or teaser, and the model would have
 // to invent the rest of the story.
 const MIN_SOURCE_CHARS = 900;
-const MAX_SOURCE_CHARS = 12000;
 // --dry-run writes articles to the console without publishing anything
 const DRY_RUN = process.argv.includes("--dry-run");
 const INDEXNOW_KEY = "ce1927b3a29d4754831ac58be5000578";
@@ -60,7 +65,8 @@ const CATEGORY_IMAGES = {
 
 // Only sources that give the full story: feeds that carry the whole text, or
 // official bodies whose announcement page we read (fetchPage). Headline-only
-// feeds such as Google News are left out on purpose.
+// feeds such as Google News are left out on purpose. The writer adds the official
+// pages a story links to (article-writer.mjs).
 const SOURCES = [
   {
     country: "global",
@@ -169,33 +175,6 @@ const SOURCES = [
   },
 ];
 
-// Verified models on this project's Gemini API key with fallback
-const MODEL_CANDIDATES = [
-  "gemini-3.8-flash",
-  "gemini-3.7-flash",
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-];
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function htmlToText(html) {
-  return html
-    .replace(
-      /<(script|style|nav|header|footer|aside|form|noscript|svg)\b[\s\S]*?<\/\1>/gi,
-      " "
-    )
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/g, " ")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) =>
-      String.fromCodePoint(parseInt(code, 16))
-    )
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 // Returns null when the date is missing or unreadable
 function getItemDate(item) {
   // The FCA feed writes "Friday, December 18, 2026 - 16:19"
@@ -210,108 +189,43 @@ function isRecent(date) {
   return age <= MAX_AGE_DAYS * 86400000 && age >= -86400000;
 }
 
-async function getSourceText(source, item) {
-  const feedText = htmlToText(
-    item["content:encoded"] || item.content || item.contentSnippet || ""
-  );
-  if (!source.fetchPage) return feedText.slice(0, MAX_SOURCE_CHARS);
-
-  const res = await fetch(item.link, {
-    headers: HTTP_HEADERS,
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!res.ok) throw new Error(`Source page returned ${res.status}`);
-  const html = await res.text();
-  const main =
-    html.match(/<main\b[\s\S]*<\/main>/i) ||
-    html.match(/<article\b[\s\S]*<\/article>/i) ||
-    html.match(/<div id="article"[\s\S]*/i); // Federal Reserve
-  return htmlToText(main ? main[0] : html).slice(0, MAX_SOURCE_CHARS);
+// The HTML of the story: from the feed when it carries the whole text
+async function getStoryHtml(source, item) {
+  if (!source.fetchPage) {
+    return item["content:encoded"] || item.content || item.contentSnippet || "";
+  }
+  return mainHtml((await fetchHtml(item.link)).html);
 }
 
-// Every figure in the article must appear in the source. Catches invented
-// rates, amounts, dates and CVE numbers.
-function findUnsupportedNumbers(article, sourceText) {
-  const numbers = (text) =>
-    (text.match(/\d[\d,.]*/g) || []).map((n) =>
-      n.replace(/,/g, "").replace(/\.$/, "")
-    );
-  const known = new Set(numbers(sourceText));
-  const articleText = [
-    article.title,
-    article.summary,
-    ...(Array.isArray(article.key_takeaways) ? article.key_takeaways : []),
-    htmlToText(article.content_html),
-  ].join(" ");
-  return [...new Set(numbers(articleText))].filter((n) => !known.has(n));
-}
-
-async function generateArticle(source, item, sourceText, publishedAt) {
-  const title = item.title.trim();
-  const publishedOn = publishedAt.toISOString().slice(0, 10);
-
-  const prompt = `
-You are a veteran beat reporter for Nexura Dispatch, an independent financial and security newsroom covering the US, UK, Canada, and Australia.
-
-Write a factual, practical news report based on the source material below.
-
-Category: ${source.category}
-Country/Edition: ${source.country.toUpperCase()}
-Original Headline: ${title}
-Publisher: ${source.label}
-Published On: ${publishedOn}
-Today: ${new Date().toISOString().slice(0, 10)}
-Source Text: ${sourceText}
-
-Strict Editorial & Anti-AI Rules:
-1. ZERO FABRICATION: Use only facts stated in the Source Text. Never add figures, dates, deadlines, rates, quotes, background events, causes, or claims about other companies that are not in it. Copy numbers exactly as written; do not convert, round, or calculate. General consumer guidance is allowed only if it contains no figures and is clearly advice, not news.
-2. ADSENSE SAFETY GUARD: Never include exploit code, attack payloads, shell commands, or instructions on how to perform a hack. Focus strictly on factual incident reporting, affected versions, and defensive patching or mitigation steps for site owners and users.
-3. HUMAN NEWSROOM TONE:
-   - Open directly with the concrete news (the bank, company, agency, or action). Never start with "In today's digital world..." or "As cyber threats grow...".
-   - Mix crisp 8-12 word sentences with 16-22 word sentences. Use active voice.
-   - FORBIDDEN WORDS: delve, tapestry, landscape, underscore, crucial, vital, pivotal, moreover, furthermore, additionally, in conclusion, it is worth noting, importantly, navigate, robust, comprehensive, seamlessly, foster, empower, ever-evolving, game-changer, testament, stay vigilant.
-   - Use specific, story-driven <h2> headings (never generic "Overview" or "Conclusion").
-4. OUTPUT FIELDS:
-   - "category": The best fit of: ${Object.keys(CATEGORY_IMAGES).join(", ")}.
-   - "bank_or_entity": Specific bank, company, or agency name (e.g., "Bank of America", "CISA", "HSBC UK").
-   - "title": Tight, factual headline (max 65 chars, main subject first, no clickbait).
-   - "summary": 1-2 direct sentences summarizing the news (max 155 chars).
-   - "key_takeaways": 3 short, actionable bullet strings.
-   - "content_html": Up to 520 words, and shorter when the source is short (never pad), formatted cleanly with ONLY <p>, <h2>, <ul>, <li>, and <strong> tags.
-   - "source_name": Name of the original reporting outlet or agency.
-5. RELEVANCE FILTER: If the story is unrelated to banking, personal finance, cybersecurity, data breaches, consumer settlements, insurance, or SaaS infrastructure, or is an internal notice with no use to readers (staff appointments, meeting notices, statistics releases, marketing or product promotion), return ONLY {"skip": true}.
-`;
-
-  let lastError;
-  for (const modelName of MODEL_CANDIDATES) {
+async function loadStories() {
+  const stories = [];
+  let errors = 0;
+  for (const source of SOURCES) {
     try {
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.4,
-        },
-      });
-      const result = await model.generateContent(prompt, { timeout: 120000 });
-      const article = JSON.parse(result.response.text().trim());
-      if (article.skip) return article;
-      if (!article.title || !article.content_html || !article.summary) {
-        throw new Error("Incomplete article JSON");
+      const feed = await parser.parseURL(source.url);
+      const recent = (feed.items || [])
+        .filter((item) => typeof item.title === "string" && item.link)
+        .map((item) => ({ item, date: getItemDate(item) }))
+        .filter(({ date }) => date && isRecent(date))
+        .slice(0, CANDIDATES_PER_SOURCE);
+      for (const { item, date } of recent) {
+        const existing = await sql`SELECT id FROM posts WHERE source_url = ${item.link} LIMIT 1`;
+        if (existing.length > 0) continue;
+        stories.push({
+          source,
+          item,
+          date,
+          publisher: source.label,
+          title: htmlToText(item.title),
+          excerpt: htmlToText(item.contentSnippet || item.content || "").slice(0, 350),
+        });
       }
-      const unsupported = findUnsupportedNumbers(article, sourceText);
-      if (unsupported.length > 0) {
-        throw new Error(`Figures not in source: ${unsupported.join(", ")}`);
-      }
-      return article;
     } catch (err) {
-      lastError = err;
-      console.warn(
-        `Model ${modelName} failed (${err.status || ""} ${err.message.slice(-160)}), trying fallback...`
-      );
-      await sleep(1500);
+      errors++;
+      console.error(`Error reading ${source.label}:`, err.message);
     }
   }
-  throw lastError;
+  return { stories, errors };
 }
 
 async function runBot() {
@@ -320,131 +234,107 @@ async function runBot() {
     ? Math.max(0, parseInt(extraArg.replace("--extra=", ""), 10) || 0)
     : 0;
 
-  // Check how many posts were already published today (UTC) so backup cron runs never exceed 3/day
+  // Check how many posts were already published today (UTC) so backup cron runs never exceed the daily limit
   const startOfUtcDay = new Date();
   startOfUtcDay.setUTCHours(0, 0, 0, 0);
   const [{ count: todayCount }] = await sql`
     SELECT COUNT(*)::int AS count FROM posts WHERE created_at >= ${startOfUtcDay}
   `;
 
-  const runLimit = extraCount > 0 ? todayCount + extraCount : MAX_POSTS_PER_RUN;
+  const runLimit = extraCount > 0 ? todayCount + extraCount : MAX_POSTS_PER_DAY;
 
   if (!DRY_RUN && todayCount >= runLimit) {
     console.log(
-      `Daily limit (${MAX_POSTS_PER_RUN} posts) already reached today (${todayCount}). Skipping run.`
+      `Daily limit (${MAX_POSTS_PER_DAY} posts) already reached today (${todayCount}). Skipping run.`
     );
     return;
   }
 
   let publishedCount = DRY_RUN ? 0 : todayCount;
-  let errorCount = 0;
   const newlyPublishedUrls = [];
 
-  // Rotate sources daily so all niches get balanced coverage
-  const dayOffset = extraCount > 0 ? 0 : new Date().getUTCDate() % SOURCES.length;
-  const orderedSources = [
-    ...SOURCES.slice(dayOffset),
-    ...SOURCES.slice(0, dayOffset),
-  ];
+  const loaded = await loadStories();
+  let errorCount = loaded.errors;
+  const recent = await sql`
+    SELECT title FROM posts WHERE created_at > NOW() - INTERVAL '10 days' ORDER BY created_at DESC
+  `;
+  const ranked = loaded.stories.length
+    ? await rankStories(loaded.stories, recent.map((row) => row.title))
+    : [];
+  console.log(`${loaded.stories.length} new stories, ${ranked.length} worth reporting`);
 
-  for (const source of orderedSources) {
+  for (const { source, item, date, title } of ranked) {
     if (publishedCount >= runLimit) break;
 
+    let article;
     try {
-      const feed = await parser.parseURL(source.url);
-      const candidates = (feed.items || [])
-        .filter((item) => typeof item.title === "string" && item.link)
-        .map((item) => ({ item, date: getItemDate(item) }))
-        .filter(({ date }) => date && isRecent(date))
-        .slice(0, CANDIDATES_PER_SOURCE);
-      if (candidates.length === 0) {
-        console.log(`[${source.label}] No news in the last ${MAX_AGE_DAYS} days`);
+      const html = await getStoryHtml(source, item);
+      const length = htmlToText(html).length;
+      if (length < MIN_SOURCE_CHARS) {
+        console.log(`[${source.label}] Source too short (${length}): ${title}`);
+        continue;
       }
-
-      for (const { item, date } of candidates) {
-        // Check if already published
-        const existing = await sql`SELECT id FROM posts WHERE source_url = ${item.link} LIMIT 1`;
-        if (existing.length > 0) continue;
-
-        let article;
-        try {
-          const sourceText = await getSourceText(source, item);
-          if (sourceText.length < MIN_SOURCE_CHARS) {
-            console.log(
-              `[${source.label}] Source too short (${sourceText.length}): ${item.title}`
-            );
-            continue;
-          }
-          console.log(`[${source.label}] Generating: ${item.title}`);
-          article = await generateArticle(source, item, sourceText, date);
-        } catch (err) {
-          errorCount++;
-          console.error(`Could not write "${item.title}": ${err.message}`);
-          continue;
-        }
-        if (article.skip) {
-          console.log(`Skipped off-topic item: ${item.title}`);
-          continue;
-        }
-        const category = CATEGORY_IMAGES[article.category]
-          ? article.category
-          : source.category;
-
-        if (DRY_RUN) {
-          publishedCount++;
-          console.log(
-            JSON.stringify({ ...article, category, source_url: item.link }, null, 2)
-          );
-          break;
-        }
-
-        const baseSlug =
-          slugify(article.title.replace(/\$/g, ""), {
-            lower: true,
-            strict: true,
-          }) || "nexura-alert";
-        const uniqueSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
-        const wordCount = article.content_html
-          .replace(/<[^>]+>/g, " ")
-          .split(/\s+/).length;
-        const readTime = `${Math.max(2, Math.round(wordCount / 180))} min read`;
-
-        const row = {
-          title: article.title,
-          slug: uniqueSlug,
-          category,
-          country: source.country,
-          bank_or_entity: article.bank_or_entity || source.label,
-          summary: article.summary,
-          key_takeaways: sql.json(Array.isArray(article.key_takeaways) ? article.key_takeaways : []),
-          content_html: article.content_html,
-          source_url: item.link,
-          source_name: article.source_name || source.label,
-          image_url: CATEGORY_IMAGES[category],
-          read_time: readTime,
-        };
-
-        try {
-          await sql`INSERT INTO posts ${sql(row)}`;
-        } catch (error) {
-          errorCount++;
-          console.error(`Insert error for ${uniqueSlug}:`, error.message);
-          continue;
-        }
-
-        publishedCount++;
-        newlyPublishedUrls.push(
-          `https://${SITE_HOST}/${source.country}/${uniqueSlug}`
-        );
-        console.log(
-          `Published (${publishedCount}/${MAX_POSTS_PER_RUN}): ${article.title}`
-        );
-        break; // Move to next niche/country source for diverse daily coverage
-      }
+      console.log(`[${source.label}] Writing: ${title}`);
+      const sources = await collectSources({ publisher: source.label, title, url: item.link, html });
+      console.log(`Sources: ${sources.map((s) => s.url).join(" ")}`);
+      article = await writeArticle({
+        sources,
+        country: source.country,
+        category: source.category,
+        publishedAt: date,
+      });
     } catch (err) {
       errorCount++;
-      console.error(`Error processing ${source.label}:`, err.message);
+      console.error(`Could not write "${title}": ${err.message}`);
+      continue;
     }
+    if (article.skip) {
+      console.log(`Skipped, of no use to readers: ${title}`);
+      continue;
+    }
+    if (article.words < MIN_ARTICLE_WORDS) {
+      console.log(`Skipped, only ${article.words} words: ${title}`);
+      continue;
+    }
+
+    if (DRY_RUN) {
+      publishedCount++;
+      console.log(JSON.stringify({ ...article, source_url: item.link }, null, 2));
+      continue;
+    }
+
+    const baseSlug =
+      slugify(article.title.replace(/\$/g, ""), { lower: true, strict: true }) ||
+      "nexura-alert";
+    const uniqueSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+    const row = {
+      title: article.title,
+      slug: uniqueSlug,
+      category: article.category,
+      country: source.country,
+      bank_or_entity: article.bank_or_entity,
+      summary: article.summary,
+      key_takeaways: sql.json(article.key_takeaways),
+      content_html: article.content_html,
+      source_url: item.link,
+      source_name: source.label,
+      image_url: CATEGORY_IMAGES[article.category],
+      read_time: `${Math.max(2, Math.round(article.words / 180))} min read`,
+    };
+
+    try {
+      await sql`INSERT INTO posts ${sql(row)}`;
+    } catch (error) {
+      errorCount++;
+      console.error(`Insert error for ${uniqueSlug}:`, error.message);
+      continue;
+    }
+
+    publishedCount++;
+    newlyPublishedUrls.push(`https://${SITE_HOST}/${source.country}/${uniqueSlug}`);
+    console.log(
+      `Published (${publishedCount}/${runLimit}): ${article.title} (${article.words} words, ${article.sourceCount} sources)`
+    );
   }
 
   await pingIndexNow(newlyPublishedUrls);

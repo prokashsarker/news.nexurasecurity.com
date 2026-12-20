@@ -48,9 +48,9 @@ export default function AboutPage() {
         <p>
           Articles are drafted with the help of automated tools, including AI,
           from announcements by regulators, agencies and security teams.
-          Automated checks compare the figures in new articles with the source
-          before publication. Each article links to its source so you can check
-          the details yourself. Cover images are illustrations, not photographs
+          Automated checks compare the figures and statements in new articles
+          with the sources before publication. Each article links to its
+          sources so you can check the details yourself. Cover images are illustrations, not photographs
           of events.
         </p>
 

@@ -33,7 +33,7 @@ export async function generateMetadata({ params }) {
     cover: post,
     article: {
       publishedTime: post.created_at,
-      modifiedTime: post.created_at,
+      modifiedTime: post.updated_at || post.created_at,
       section: CATEGORIES[post.category]?.label,
     },
   });
@@ -81,7 +81,7 @@ async function ArticleDetailContent({ params }) {
     description: post.summary,
     image: [absoluteImageUrl],
     datePublished: post.created_at,
-    dateModified: post.created_at,
+    dateModified: post.updated_at || post.created_at,
     author: {
       "@type": "Organization",
       name: deskName,
@@ -169,6 +169,9 @@ async function ArticleDetailContent({ params }) {
             <span>
               By <strong className="text-gray-800">{deskName}</strong>{" "}
               • Published {formatDispatchDate(post.created_at)}
+              {post.updated_at && (
+                <> • Updated {formatDispatchDate(post.updated_at)}</>
+              )}
             </span>
             <span className="font-mono">{post.read_time || "3 min read"}</span>
           </div>
@@ -241,6 +244,20 @@ async function ArticleDetailContent({ params }) {
                 View Source <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              <strong>How this article was made:</strong> Drafted with the
+              help of AI from the sources named here. Check the source before
+              you act on it.{" "}
+              <Link href="/about" className="underline hover:text-gray-900">
+                Read how we work
+              </Link>{" "}
+              or{" "}
+              <Link href="/contact" className="underline hover:text-gray-900">
+                report a mistake
+              </Link>
+              .
+            </p>
 
             <div className="flex items-start gap-2.5 text-xs text-gray-500 bg-[#faf9f6] border border-gray-200 p-4 rounded-sm leading-relaxed">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />

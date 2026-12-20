@@ -123,7 +123,7 @@ cpSync(path.join(linux, "node_modules", "@img"), images, { recursive: true });
 const bot = path.join(pkg, "bot");
 const used = ["@google/generative-ai", "postgres", "rss-parser", "slugify"];
 mkdirSync(path.join(bot, "src", "lib"), { recursive: true });
-for (const name of ["bot.mjs", "swift-bot.mjs", "swift-recheck.mjs", "gleif.mjs"]) cpSync(path.join(root, "scripts", name), path.join(bot, "scripts", name));
+for (const name of ["bot.mjs", "article-writer.mjs", "swift-bot.mjs", "swift-recheck.mjs", "gleif.mjs"]) cpSync(path.join(root, "scripts", name), path.join(bot, "scripts", name));
 for (const name of ["db.js", "swift.js", "swift-verified.js", "swift-verified.json"]) cpSync(path.join(root, "src/lib", name), path.join(bot, "src/lib", name));
 writeFileSync(path.join(bot, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: Object.fromEntries(used.map((name) => [name, version(name)])) }, null, 2));
 execSync("npm install --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: bot, stdio: "ignore" });

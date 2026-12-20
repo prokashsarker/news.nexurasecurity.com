@@ -43,11 +43,18 @@ Tables in `public` schema:
 
 - **Schedule:**
   - Cron on the hosting at 03:17, 12:17 and 17:17 server time (Central European). The daily cap makes extra runs no-ops.
-- **Daily Cap Guard:** At startup, `runBot()` counts rows in `posts` created since `00:00:00 UTC` of the current day. Once `MAX_POSTS_PER_RUN` (`3`) is reached, backup runs exit immediately without duplicate posting.
-- **Models & JSON Mode:** Uses `MODEL_CANDIDATES` (`gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash-lite`) with `responseMimeType: "application/json"` and `temperature: 0.4`.
+- **Daily Cap Guard:** At startup, `runBot()` counts rows in `posts` created since `00:00:00 UTC` of the current day. Once `MAX_POSTS_PER_DAY` (`1`) is reached, backup runs exit immediately without duplicate posting.
+- **One deep article a day:** since 20 December 2026 the bot publishes one article instead of three short ones, because Google treats reworked announcements as low value. `scripts/article-writer.mjs` does the writing:
+  1. `rankStories` orders the new items of all sources by use to readers and drops promotion and niche notices.
+  2. `collectSources` adds up to three official pages the story links to (`TRUSTED_HOSTS`), plus NVD and the CISA exploited list for CVE numbers.
+  3. `writeArticle` aims for 700 to 1,000 words when the sources carry it. Articles under `MIN_ARTICLE_WORDS` (350) are not published.
+  4. A second request lists statements no source supports. They are deleted, at most twice; if some remain, the story is dropped.
+  5. All sources used are linked at the end of the article.
+- **Models & JSON Mode:** `MODEL_CANDIDATES` in `article-writer.mjs`, with `responseMimeType: "application/json"`. The free Gemini key allows about 20 requests per model and day (resets at midnight Pacific time) and one article takes 4 to 7, so avoid many dry runs on one day.
+- **Corrected articles:** set `posts.updated_at`; the page then shows "Updated" next to the publication date.
 - **Manual Extra Posts:** add `--extra=2` in a one-off cron job to publish extra posts without changing the daily cap.
 - **Sources:** Only sources with the full story: full-text feeds, or official bodies whose announcement page is read (`fetchPage`): Federal Reserve, CFPB, FTC, FCA, Bank of England, Bank of Canada, RBA, APRA, CISA, NCSC, Wordfence, Patchstack, Krebs, Risk & Insurance, Cloudflare, AWS. Do not add headline-only feeds such as Google News; the model invents the rest.
-- **Accuracy Guards:** Skips items older than `MAX_AGE_DAYS` (3) or with less than `MIN_SOURCE_CHARS` of text, and rejects any article with a figure that is not in the source. Some days may therefore have fewer than 3 posts.
+- **Accuracy Guards:** Skips items older than `MAX_AGE_DAYS` (3) or with less than `MIN_SOURCE_CHARS` of text, and rejects any article with a figure that is not in the source. Some days may therefore have no post.
 - **Dry Run:** `--dry-run` prints articles without publishing.
 - **Editorial & AdSense Safety Rules:**
   - Enforces zero fabrication, varied sentence rhythm, active voice, and bans common AI clichés.
