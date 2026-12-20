@@ -39,19 +39,26 @@ function readLogin() {
   return `${FTP_USER}:${FTP_PASSWORD}`;
 }
 
-function upload(login, source, target, after = []) {
-  const quote = (value) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
-  // Login and keys go through stdin, so that they never show up in the process list.
-  const config = [
-    `user = ${quote(login)}`, `upload-file = ${quote(source)}`, `url = ${quote(`ftp://${FTP_HOST}/${REMOTE}/${target}`)}`,
-    "ssl-reqd", "ftp-create-dirs", "fail", "silent", "show-error", "connect-timeout = 30", "speed-limit = 1000", "speed-time = 60",
-    ...after.map((command) => `quote = ${quote(`-${command}`)}`),
-  ].join("\n");
-  // The server sometimes ends a large transfer with an error (451), so try again before giving up.
+const quote = (value) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+function ftp(login, target, options = []) {
+  // The login goes through stdin, so that it never shows up in the process list.
+  const config = [`user = ${quote(login)}`, `url = ${quote(`ftp://${FTP_HOST}/${REMOTE}/${target}`)}`,
+    "ssl-reqd", "silent", "show-error", "connect-timeout = 30", ...options].join("\n");
+  return spawnSync("curl", ["-K", "-"], { input: config, encoding: "utf8" });
+}
+
+function upload(login, file, target, after = []) {
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const result = spawnSync("curl", ["-K", "-"], { input: config, encoding: "utf8" });
-    if (result.status === 0) return;
-    console.log(`Upload of ${target}, attempt ${attempt}: ${(result.error?.message ?? result.stderr).trim()}`);
+    const result = ftp(login, target, [`upload-file = ${quote(file)}`, "ftp-create-dirs", "speed-limit = 1000", "speed-time = 60"]);
+    // The server can answer a complete large upload with an error (451), so compare the sizes.
+    const size = Number(ftp(login, target, ["head"]).stdout?.match(/Content-Length: (\d+)/i)?.[1]);
+    if (size === statSync(file).size) {
+      const done = after.length === 0 ? result : ftp(login, "", ["list-only", ...after.map((command) => `quote = ${quote(command)}`)]);
+      if (after.length === 0 || done.status === 0) return;
+      fail(`could not finish ${target}: ${done.stderr.trim()}`);
+    }
+    console.log(`Upload of ${target}, attempt ${attempt}: ${(result.error?.message ?? result.stderr).trim() || "incomplete"}`);
   }
   fail(`could not upload ${target}.`);
 }
@@ -120,7 +127,7 @@ const remote = `/${REMOTE}/incoming/${release}`;
 upload(login, archive, `incoming/${release}.upload`, [`RNFR ${remote}.upload`, `RNTO ${remote}.tgz`]);
 
 console.log("Waiting for the new release to start…");
-for (let attempt = 0; attempt < 30; attempt++) {
+for (let attempt = 0; attempt < 48; attempt++) {
   // Ask the server itself, whatever DNS says; its certificate may not cover the domain yet, hence -k.
   const live = spawnSync("curl", ["-sk", "-m", "60", "--connect-to", `${DOMAIN}:443:${FTP_HOST}:443`,
     `https://${DOMAIN}/release.txt`], { encoding: "utf8" }).stdout.trim();
