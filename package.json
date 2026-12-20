@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "deploy": "node scripts/deploy-cpanel.mjs",
+    "deploy:bot-keys": "node scripts/deploy-cpanel.mjs --bot-keys",
     "lint": "eslint"
   },
   "dependencies": {

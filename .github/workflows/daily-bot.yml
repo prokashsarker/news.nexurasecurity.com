@@ -1,15 +1,8 @@
 name: Daily 3 Dispatches Bot
 
 on:
-  schedule:
-    # GitHub often starts scheduled runs hours late or skips them, so try several
-    # times a day. The bot stops at 3 posts per UTC day, so extra runs are no-ops.
-    # Keep the last slot well before midnight UTC: a run that slips past it would
-    # use up the next day's quota.
-    - cron: '17 2 * * *' # 8:17 AM Dhaka
-    - cron: '37 6 * * *' # 12:37 PM Dhaka
-    - cron: '23 11 * * *' # 5:23 PM Dhaka
-    - cron: '47 15 * * *' # 9:47 PM Dhaka
+  # The daily runs are cron jobs on the cPanel hosting (see PROJECT_GUIDE.md), so this
+  # workflow is only a manual backup. Do not schedule it again while they are active.
   workflow_dispatch:
 
 # Overlapping runs would each count today's posts and could exceed the limit

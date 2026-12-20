@@ -1,11 +1,8 @@
 name: Daily SWIFT Codes Bot
 
 on:
-  schedule:
-    # Two slots because GitHub can start scheduled runs hours late or skip them.
-    # The bot stops at 25 codes per UTC day.
-    - cron: '52 4 * * *' # 10:52 AM Dhaka
-    - cron: '8 13 * * *' # 7:08 PM Dhaka
+  # The daily runs are cron jobs on the cPanel hosting (see PROJECT_GUIDE.md), so this
+  # workflow is only a manual backup. Do not schedule it again while they are active.
   workflow_dispatch:
 
 concurrency:

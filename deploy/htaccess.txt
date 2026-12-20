@@ -1,0 +1,5 @@
+# NEXURA BEGIN: the app's own files are in this folder, but visitors must not open them.
+RedirectMatch 403 ^/(\.next|node_modules|public)(/|$)
+RedirectMatch 403 ^/(server\.js|package\.json)$
+RedirectMatch 403 \.(env|tgz)$
+# NEXURA END

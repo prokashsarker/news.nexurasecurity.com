@@ -6,12 +6,12 @@ This document is the single source of truth for the architecture, database schem
 
 ## 1. Overview & Live Infrastructure
 
-- **Production Domain:** `https://news.nexurasecurity.com` (Cloudflare DNS `CNAME` with Proxy disabled / `DNS only` -> Vercel)
+- **Production Domain:** `https://news.nexurasecurity.com` (Cloudflare DNS -> cPanel hosting, moved from Vercel on 20 December 2026; see section 8)
 - **GitHub Repository:** `https://github.com/prokashsarker/news.nexurasecurity.com.git` (`main` branch)
 - **Framework:** Next.js `16.4.6` (App Router, `cacheComponents: true` in `next.config.mjs`), React `19.3.0`, Tailwind CSS `4.3.3`
 - **Database:** Supabase (`nexurasecurity news` project)
 - **AI Engine:** Google Gemini API (`@google/generative-ai`)
-- **Automation:** GitHub Actions (`.github/workflows/daily-bot.yml`)
+- **Automation:** cron jobs on the hosting (section 8); GitHub Actions only for the monthly SWIFT recheck and manual runs
 
 ---
 
@@ -42,7 +42,7 @@ Tables in `public` schema:
 ## 4. Automated Editorial Bot (`scripts/bot.mjs` & `.github/workflows/daily-bot.yml`)
 
 - **Schedule (Node.js 22+ required for `@supabase/supabase-js`):**
-  - `17 2`, `37 6`, `23 11` and `47 15` UTC daily. GitHub often starts scheduled runs hours late, so several slots are used; the daily cap makes extra runs no-ops.
+  - Cron on the hosting at 03:17, 12:17 and 17:17 server time (Central European). The daily cap makes extra runs no-ops.
   - Manual trigger: `workflow_dispatch`
 - **Daily Cap Guard:** At startup, `runBot()` counts rows in `posts` created since `00:00:00 UTC` of the current day. Once `MAX_POSTS_PER_RUN` (`3`) is reached, backup runs exit immediately without duplicate posting.
 - **Models & JSON Mode:** Uses `MODEL_CANDIDATES` (`gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash-lite`) with `responseMimeType: "application/json"` and `temperature: 0.4`.
@@ -59,7 +59,7 @@ Tables in `public` schema:
 
 ## 5. Global SWIFT Directory (`scripts/swift-bot.mjs`)
 
-- **Daily SWIFT Bot:** `.github/workflows/daily-swift-bot.yml` adds up to 25 banks per UTC day from GLEIF records that carry a SWIFT-mapped BIC. Code, official name and address come from the same record.
+- **Daily SWIFT Bot:** A cron job on the hosting (05:52 and 14:52 server time) adds up to 25 banks per UTC day from GLEIF records that carry a SWIFT-mapped BIC. Code, official name and address come from the same record.
 - **Order:** the `COUNTRIES` list in the script, highest-value countries first. The next country starts only when the previous one has no new banks left.
 - **Skipped:** codes or banks already listed, passive codes, branch codes, banks with several head-office codes, and banks without an address in that country.
 - **Preview without writing:** `node --env-file=.env.local scripts/swift-bot.mjs --dry-run` (add `--countries=BD` to preview one country).
@@ -91,3 +91,14 @@ Tables in `public` schema:
 
 - **Vercel (Config):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` (`https://news.nexurasecurity.com`)
 - **GitHub Actions Secrets:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`
+
+---
+
+## 8. Hosting (cPanel)
+
+- **Deploy:** `npm run deploy` builds on this computer and uploads over FTPS. A push to GitHub does not update the site. The FTP login is in `.env.deploy` (here or in `../nexura-security-web`).
+- **Web root:** `/home/nexurasecurity/news.nexurasecurity.com` holds the site's files; the rules in `deploy/htaccess.txt` keep visitors from opening them.
+- **Node app:** `news-app` in "Setup Node.js App" (Node 22). It loads `nexurasecurity-app/news/app.js` (`deploy/app.js` here), which installs uploads.
+- **Bots:** installed with each deploy in `nexurasecurity-app/news/bot`, run by cron. Their last output is in `bot.log` and `swift-bot.log` one folder up.
+- **Bot keys:** `npm run deploy:bot-keys` copies the three keys from `.env.local` to `bot.env` on the server, outside the web root. Repeat it when a key changes.
+- **Monthly recheck:** commits a new `swift-verified.json` to GitHub; pull and deploy afterwards to show it.

@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Self-contained server for cPanel; see scripts/deploy-cpanel.mjs.
+  output: "standalone",
+  outputFileTracingRoot: import.meta.dirname,
   // Link-preview and on-demand readers, which need the title and share image in
   // <head> on the first request. This replaces the built-in list, so it repeats
   // it and adds Telegram, Pinterest and the AI assistants that open shared links.
